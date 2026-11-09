@@ -144,3 +144,4 @@ export const LoginOtpPage: React.FC = () => {
     </div>
   );
 };
+

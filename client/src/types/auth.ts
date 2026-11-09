@@ -31,3 +31,4 @@ export interface ApiErrorResponse {
     details?: Array<{ field: string; message: string }> | Record<string, unknown>;
   };
 }
+

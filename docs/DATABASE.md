@@ -101,3 +101,4 @@ To apply to PostgreSQL:
 cd server
 npx prisma migrate deploy
 ```
+

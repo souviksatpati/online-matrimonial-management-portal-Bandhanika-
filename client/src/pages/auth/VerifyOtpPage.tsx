@@ -271,3 +271,4 @@ export const VerifyOtpPage: React.FC = () => {
     </div>
   );
 };
+

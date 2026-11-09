@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { prisma } from '../../services/prisma.js';
 import { hashPassword, verifyPassword, dummyPasswordVerify } from '../../utils/password.js';
 import { generateMatrimonyId } from '../../utils/matrimonyId.js';
@@ -49,7 +50,7 @@ export class AuthService {
     const userAgentHash = userAgent ? hashSha256(userAgent) : undefined;
 
     // Atomically create user, consents, and initial activity log
-    const user = await prisma.$transaction(async (tx) => {
+    const user = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       const newUser = await tx.user.create({
         data: {
           matrimonyId,
@@ -530,3 +531,4 @@ export class AuthService {
 }
 
 export const authService = new AuthService();
+

@@ -158,3 +158,4 @@ ALTER TABLE "account_activity" ADD CONSTRAINT "account_activity_user_id_fkey" FO
 
 -- AddForeignKey
 ALTER TABLE "user_verifications" ADD CONSTRAINT "user_verifications_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+

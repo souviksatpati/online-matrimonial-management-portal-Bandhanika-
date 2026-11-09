@@ -18,3 +18,4 @@ export interface INotificationProvider {
   sendOtp(params: SendOtpParams): Promise<{ success: boolean; messageId?: string }>;
   sendSecurityAlert(params: SendSecurityAlertParams): Promise<{ success: boolean }>;
 }
+

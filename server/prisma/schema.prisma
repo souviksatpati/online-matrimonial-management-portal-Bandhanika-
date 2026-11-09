@@ -149,3 +149,4 @@ model UserVerification {
   @@index([userId, level])
   @@map("user_verifications")
 }
+

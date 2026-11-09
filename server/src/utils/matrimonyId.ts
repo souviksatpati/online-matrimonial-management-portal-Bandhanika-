@@ -26,3 +26,4 @@ export function generateMatrimonyId(prefix: string = 'MTR'): string {
 export function isValidMatrimonyId(id: string): boolean {
   return /^[A-Z]{3}[2-9A-HJ-NP-Z]{7}$/.test(id);
 }
+

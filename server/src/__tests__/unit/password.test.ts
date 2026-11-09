@@ -47,3 +47,4 @@ describe('Password Utilities (Argon2id)', () => {
     expect(result).toBe(false);
   });
 });
+

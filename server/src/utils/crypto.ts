@@ -50,3 +50,4 @@ export function maskMobile(mobile: string): string {
   const prefix = mobile.startsWith('+') ? mobile.slice(0, 3) : '';
   return `${prefix}******${last4}`;
 }
+

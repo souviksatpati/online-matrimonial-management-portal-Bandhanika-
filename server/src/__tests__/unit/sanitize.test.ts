@@ -32,3 +32,4 @@ describe('Log Sanitizer', () => {
     expect(sanitized.nested.otp_hash).toBe('[REDACTED]');
   });
 });
+

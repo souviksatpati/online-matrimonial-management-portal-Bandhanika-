@@ -51,3 +51,4 @@ export class ConsoleNotificationProvider implements INotificationProvider {
     return { success: true };
   }
 }
+

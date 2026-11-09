@@ -154,7 +154,7 @@ export class SessionService {
       },
     });
 
-    return sessions.map((s) => ({
+    return (sessions as Array<{ id: string; deviceInfo: unknown; createdAt: Date; lastActiveAt: Date }>).map((s) => ({
       id: s.id,
       deviceInfo: s.deviceInfo,
       createdAt: s.createdAt,

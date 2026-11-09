@@ -30,3 +30,4 @@ export const Alert: React.FC<AlertProps> = ({ type = 'error', title, message }) 
     </div>
   );
 };
+

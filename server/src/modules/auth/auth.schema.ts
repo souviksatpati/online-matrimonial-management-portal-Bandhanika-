@@ -132,3 +132,4 @@ export type MobileLoginRequestInput = z.infer<typeof MobileLoginRequestSchema>;
 export type MobileLoginVerifyInput = z.infer<typeof MobileLoginVerifySchema>;
 export type ForgotPasswordInput = z.infer<typeof ForgotPasswordSchema>;
 export type ResetPasswordInput = z.infer<typeof ResetPasswordSchema>;
+

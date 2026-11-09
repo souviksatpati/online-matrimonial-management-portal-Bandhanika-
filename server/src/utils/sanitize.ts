@@ -59,3 +59,4 @@ export function sanitizeLogData(data: unknown): unknown {
 
   return sanitized;
 }
+

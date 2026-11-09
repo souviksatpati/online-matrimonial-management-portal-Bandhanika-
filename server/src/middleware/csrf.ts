@@ -33,3 +33,4 @@ export const csrfProtection = (req: Request, res: Response, next: NextFunction) 
 export const generateCsrfToken = (req: Request, res: Response) => {
   return generateToken(req, res);
 };
+

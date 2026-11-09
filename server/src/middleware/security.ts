@@ -51,3 +51,4 @@ export const corsMiddleware = cors({
   allowedHeaders: ['Content-Type', 'Authorization', 'x-csrf-token'],
   exposedHeaders: ['x-csrf-token', 'RateLimit-Limit', 'RateLimit-Remaining', 'RateLimit-Reset'],
 });
+

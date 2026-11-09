@@ -46,3 +46,4 @@ authRouter.delete('/sessions/:sessionId', requireAuth, (req, res, next) =>
 authRouter.delete('/sessions', requireAuth, (req, res, next) =>
   authController.revokeAllOtherSessions(req, res, next)
 );
+

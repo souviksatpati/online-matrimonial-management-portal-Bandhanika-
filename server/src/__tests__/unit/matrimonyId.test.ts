@@ -22,3 +22,4 @@ describe('Matrimony ID Generator', () => {
     expect(isValidMatrimonyId('INVALID_ID_EXTRA_LONG')).toBe(false);
   });
 });
+

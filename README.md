@@ -139,3 +139,4 @@ npm run build
 - [x] **Security Middleware:** Helmet headers (CSP, HSTS), CORS allowlist, double-submit CSRF cookie protection, endpoint rate limiting.
 - [x] **Structured Logging:** Pino structured logger with strict redaction of passwords, tokens, hashes, OTPs, and sensitive headers.
 - [x] **Accessible Frontend:** Accessible forms (labels, keyboard navigation, clear error alerts), mobile-first responsive design.
+

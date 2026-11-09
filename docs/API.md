@@ -220,3 +220,4 @@ Obtain a token via `GET /api/auth/csrf-token`.
     "confirmNewPassword": "NewStrongPassword@2026"
   }
   ```
+
