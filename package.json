@@ -1,0 +1,28 @@
+{
+  "name": "matrimonial-portal-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "dev:server": "npm --workspace=server run dev",
+    "dev:client": "npm --workspace=client run dev",
+    "build:server": "npm --workspace=server run build",
+    "build:client": "npm --workspace=client run build",
+    "build": "npm run build:server && npm run build:client",
+    "lint:server": "npm --workspace=server run lint",
+    "lint:client": "npm --workspace=client run lint",
+    "lint": "npm run lint:server && npm run lint:client",
+    "test:server": "npm --workspace=server run test",
+    "test:client": "npm --workspace=client run test",
+    "test": "npm run test:server",
+    "typecheck:server": "npm --workspace=server run typecheck",
+    "typecheck:client": "npm --workspace=client run typecheck",
+    "typecheck": "npm run typecheck:server && npm run typecheck:client"
+  },
+  "devDependencies": {
+    "prettier": "^3.5.1"
+  }
+}

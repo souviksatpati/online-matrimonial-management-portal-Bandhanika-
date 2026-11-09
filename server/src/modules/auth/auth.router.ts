@@ -1,0 +1,48 @@
+import { Router } from 'express';
+import { authController } from './auth.controller.js';
+import { requireAuth } from '../../middleware/auth.js';
+import {
+  registerRateLimiter,
+  loginRateLimiter,
+  otpRateLimiter,
+  passwordResetRateLimiter,
+} from '../../middleware/rateLimiter.js';
+
+export const authRouter = Router();
+
+// CSRF Token endpoint
+authRouter.get('/csrf-token', (req, res) => authController.getCsrfToken(req, res));
+
+// Registration & Verification
+authRouter.post('/register', registerRateLimiter, (req, res, next) => authController.register(req, res, next));
+authRouter.post('/resend-otp', otpRateLimiter, (req, res, next) => authController.resendOtp(req, res, next));
+authRouter.post('/verify-email', otpRateLimiter, (req, res, next) => authController.verifyEmail(req, res, next));
+authRouter.post('/verify-mobile', otpRateLimiter, (req, res, next) => authController.verifyMobile(req, res, next));
+
+// Login & Authentication
+authRouter.post('/login', loginRateLimiter, (req, res, next) => authController.login(req, res, next));
+authRouter.post('/login-otp/request', otpRateLimiter, (req, res, next) =>
+  authController.requestMobileLoginOtp(req, res, next)
+);
+authRouter.post('/login-otp/verify', otpRateLimiter, (req, res, next) =>
+  authController.verifyMobileLoginOtp(req, res, next)
+);
+
+// Password Management
+authRouter.post('/forgot-password', passwordResetRateLimiter, (req, res, next) =>
+  authController.forgotPassword(req, res, next)
+);
+authRouter.post('/reset-password', passwordResetRateLimiter, (req, res, next) =>
+  authController.resetPassword(req, res, next)
+);
+
+// Session & Account Controls (Requires Authentication)
+authRouter.get('/me', requireAuth, (req, res) => authController.getMe(req, res));
+authRouter.post('/logout', requireAuth, (req, res, next) => authController.logout(req, res, next));
+authRouter.get('/sessions', requireAuth, (req, res, next) => authController.getSessions(req, res, next));
+authRouter.delete('/sessions/:sessionId', requireAuth, (req, res, next) =>
+  authController.revokeSession(req, res, next)
+);
+authRouter.delete('/sessions', requireAuth, (req, res, next) =>
+  authController.revokeAllOtherSessions(req, res, next)
+);

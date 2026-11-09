@@ -1,0 +1,151 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// -----------------------------------------------------------------------------
+// 1. Core Users Table (§14.1, §3 Step 1)
+// -----------------------------------------------------------------------------
+model User {
+  id                    String    @id @default(uuid())
+  matrimonyId           String    @unique @map("matrimony_id") @db.VarChar(12)
+  fullName              String    @map("full_name") @db.VarChar(100)
+  email                 String    @unique @db.VarChar(254)
+  mobile                String    @unique @db.VarChar(20)
+  passwordHash          String    @map("password_hash")
+  gender                String    @db.VarChar(20) // male, female, other
+  dateOfBirth           DateTime  @map("date_of_birth") @db.Date
+  profileFor            String    @map("profile_for") @db.VarChar(30) // self, parent, guardian, sibling, relative, other
+  accountStatus         String    @default("pending_verification") @map("account_status") @db.VarChar(30) // pending_verification, active, deactivated, suspended, banned
+  verificationLevel     Int       @default(0) @map("verification_level") // 0: Registered, 1: Contact verified, 2: Photo verified, 3: ID verified
+  emailVerified         Boolean   @default(false) @map("email_verified")
+  mobileVerified        Boolean   @default(false) @map("mobile_verified")
+  failedLoginAttempts   Int       @default(0) @map("failed_login_attempts")
+  lockoutUntil          DateTime? @map("lockout_until") @db.Timestamptz(6)
+  lastLoginAt           DateTime? @map("last_login_at") @db.Timestamptz(6)
+  passwordChangedAt     DateTime? @map("password_changed_at") @db.Timestamptz(6)
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  // Relations
+  sessions              AccountSession[]
+  otpVerifications      OtpVerification[]
+  consents              UserConsent[]
+  activities            AccountActivity[]
+  verifications         UserVerification[]
+
+  @@index([email])
+  @@index([mobile])
+  @@index([matrimonyId])
+  @@index([accountStatus])
+  @@map("users")
+}
+
+// -----------------------------------------------------------------------------
+// 2. Account Sessions (§14.3 Table 25, §17.1)
+// -----------------------------------------------------------------------------
+model AccountSession {
+  id                String    @id @default(uuid())
+  userId            String    @map("user_id")
+  sessionTokenHash  String    @map("session_token_hash")
+  deviceInfo        Json?     @map("device_info")
+  ipHash            String?   @map("ip_hash") @db.VarChar(64)
+  isNewDevice       Boolean   @default(false) @map("is_new_device")
+  expiresAt         DateTime  @map("expires_at") @db.Timestamptz(6)
+  lastActiveAt      DateTime  @default(now()) @map("last_active_at") @db.Timestamptz(6)
+  revokedAt         DateTime? @map("revoked_at") @db.Timestamptz(6)
+  revokeReason      String?   @map("revoke_reason") @db.VarChar(50) // logout, password_change, manual, expired
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([sessionTokenHash])
+  @@map("account_sessions")
+}
+
+// -----------------------------------------------------------------------------
+// 3. OTP Verifications (§14.3 Table 27, §3 Step 1, §17.1)
+// -----------------------------------------------------------------------------
+model OtpVerification {
+  id              String    @id @default(uuid())
+  userId          String    @map("user_id")
+  purpose         String    @db.VarChar(40) // email_verify, mobile_verify, password_reset, mobile_login
+  channel         String    @db.VarChar(20) // email, sms
+  otpHash         String    @map("otp_hash")
+  attemptCount    Int       @default(0) @map("attempt_count")
+  maxAttempts     Int       @default(5) @map("max_attempts")
+  resendCount     Int       @default(0) @map("resend_count")
+  nextResendAt    DateTime? @map("next_resend_at") @db.Timestamptz(6)
+  expiresAt       DateTime  @map("expires_at") @db.Timestamptz(6)
+  usedAt          DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+  @@map("otp_verifications")
+}
+
+// -----------------------------------------------------------------------------
+// 4. User Consents / Consent Records (§14.1 Table 12, §14.3a Table 44, §18)
+// -----------------------------------------------------------------------------
+model UserConsent {
+  id              String    @id @default(uuid())
+  userId          String    @map("user_id")
+  consentType     String    @map("consent_type") @db.VarChar(50) // terms, privacy, marketing_sms, marketing_email, whatsapp
+  version         String    @db.VarChar(20) // e.g. "1.0"
+  accepted        Boolean   @default(true)
+  acceptedAt      DateTime  @default(now()) @map("accepted_at") @db.Timestamptz(6)
+  withdrawnAt     DateTime? @map("withdrawn_at") @db.Timestamptz(6)
+  ipHash          String?   @map("ip_hash") @db.VarChar(64)
+  userAgentHash   String?   @map("user_agent_hash") @db.VarChar(64)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, consentType])
+  @@map("user_consents")
+}
+
+// -----------------------------------------------------------------------------
+// 5. Account Activity Audit Log (§14.3 Table 26, §17.7)
+// -----------------------------------------------------------------------------
+model AccountActivity {
+  id          String   @id @default(uuid())
+  userId      String   @map("user_id")
+  eventType   String   @map("event_type") @db.VarChar(60) // register, login, login_otp, logout, password_reset, session_revoked, lockout, new_device_alert
+  ipHash      String?  @map("ip_hash") @db.VarChar(64)
+  deviceInfo  Json?    @map("device_info")
+  metadata    Json?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, eventType])
+  @@map("account_activity")
+}
+
+// -----------------------------------------------------------------------------
+// 6. User Verifications (§14.1 Table 10, §14.3a v1.1 notes)
+// -----------------------------------------------------------------------------
+model UserVerification {
+  id          String    @id @default(uuid())
+  userId      String    @map("user_id")
+  level       Int       @default(1) // 1: Contact, 2: Photo, 3: Govt ID, 4: Work email
+  method      String    @db.VarChar(50) // otp, liveness_selfie, digilocker
+  result      String    @db.VarChar(30) // passed, failed, pending
+  vendorRef   String?   @map("vendor_ref") @db.VarChar(100)
+  verifiedAt  DateTime  @default(now()) @map("verified_at") @db.Timestamptz(6)
+  expiresAt   DateTime? @map("expires_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, level])
+  @@map("user_verifications")
+}
