@@ -1,6 +1,6 @@
 import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { AuthProvider, useAuth } from './context/AuthContext.js';
+import { AuthProvider } from './context/AuthContext.js';
 import { Navbar } from './components/layout/Navbar.js';
 import { ProtectedRoute } from './components/ProtectedRoute.js';
 import { RegisterPage } from './pages/auth/RegisterPage.js';
@@ -10,12 +10,7 @@ import { LoginOtpPage } from './pages/auth/LoginOtpPage.js';
 import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage.js';
 import { ResetPasswordPage } from './pages/auth/ResetPasswordPage.js';
 import { DashboardPage } from './pages/dashboard/DashboardPage.js';
-
-const RootRedirect: React.FC = () => {
-  const { user, loading } = useAuth();
-  if (loading) return null;
-  return user ? <Navigate to="/dashboard" replace /> : <Navigate to="/login" replace />;
-};
+import { LandingPage } from './pages/home/LandingPage.js';
 
 export const App: React.FC = () => {
   return (
@@ -25,7 +20,7 @@ export const App: React.FC = () => {
           <Navbar />
           <main className="flex-1">
             <Routes>
-              <Route path="/" element={<RootRedirect />} />
+              <Route path="/" element={<LandingPage />} />
               <Route path="/register" element={<RegisterPage />} />
               <Route path="/verify-otp" element={<VerifyOtpPage />} />
               <Route path="/login" element={<LoginPage />} />
@@ -44,7 +39,7 @@ export const App: React.FC = () => {
               />
 
               {/* Catch-all */}
-              <Route path="*" element={<RootRedirect />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </main>
         </div>
