@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../../services/api.js';
-import { Alert } from '../../components/ui/Alert.js';
-import { ShieldCheck, UserCheck } from 'lucide-react';
+import { ShieldCheck, UserCheck, Eye, EyeOff, Check, X } from 'lucide-react';
 
 export const RegisterPage: React.FC = () => {
   const navigate = useNavigate();
@@ -20,8 +19,10 @@ export const RegisterPage: React.FC = () => {
     privacyAccepted: false,
   });
 
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<string[]>([]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value, type } = e.target;
@@ -33,17 +34,30 @@ export const RegisterPage: React.FC = () => {
     }
   };
 
+  // Password rules checker for inline guidance
+  const pwRules = {
+    length: formData.password.length >= 8,
+    upper: /[A-Z]/.test(formData.password),
+    lower: /[a-z]/.test(formData.password),
+    digit: /\d/.test(formData.password),
+    special: /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(formData.password),
+  };
+  const showPwHint = formData.password.length > 0;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
+    setErrors([]);
 
-    // Client-side quick check
+    // Client-side quick checks
+    const clientErrors: string[] = [];
     if (formData.password !== formData.confirmPassword) {
-      setError('Passwords do not match.');
-      return;
+      clientErrors.push('Passwords do not match.');
     }
     if (!formData.termsAccepted || !formData.privacyAccepted) {
-      setError('You must accept the Terms of Service and Privacy Policy.');
+      clientErrors.push('You must accept the Terms of Service and Privacy Policy.');
+    }
+    if (clientErrors.length > 0) {
+      setErrors(clientErrors);
       return;
     }
 
@@ -60,12 +74,17 @@ export const RegisterPage: React.FC = () => {
         });
       }
     } catch (err: any) {
-      const apiMsg = err.response?.data?.error?.message;
-      const details = err.response?.data?.error?.details;
+      const apiError = err.response?.data?.error;
+      const details = apiError?.details;
       if (Array.isArray(details) && details.length > 0) {
-        setError(details[0].message);
+        // Show all Zod validation errors
+        setErrors(details.map((d: any) => d.message));
+      } else if (apiError?.message) {
+        setErrors([apiError.message]);
+      } else if (err.message === 'Network Error') {
+        setErrors(['Cannot connect to the server. Make sure the backend is running on port 5000.']);
       } else {
-        setError(apiMsg || 'Failed to create account. Please check your information.');
+        setErrors(['Failed to create account. Please check your information and try again.']);
       }
     } finally {
       setLoading(false);
@@ -85,7 +104,16 @@ export const RegisterPage: React.FC = () => {
           </p>
         </div>
 
-        {error && <div className="mb-5"><Alert type="error" message={error} /></div>}
+        {errors.length > 0 && (
+          <div className="mb-5 p-4 rounded-lg border border-rose-200 bg-rose-50">
+            <p className="text-sm font-semibold text-rose-700 mb-1">Please fix the following:</p>
+            <ul className="list-disc list-inside space-y-1">
+              {errors.map((e, i) => (
+                <li key={i} className="text-sm text-rose-700">{e}</li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
           {/* Profile For */}
@@ -202,33 +230,77 @@ export const RegisterPage: React.FC = () => {
               <label htmlFor="password" className="block text-sm font-medium text-slate-700 mb-1">
                 Password <span className="text-rose-500">*</span>
               </label>
-              <input
-                type="password"
-                id="password"
-                name="password"
-                value={formData.password}
-                onChange={handleChange}
-                placeholder="Min 8 chars, 1 Upper, 1 Special"
-                className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500 text-sm"
-                required
-              />
+              <div className="relative">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  id="password"
+                  name="password"
+                  value={formData.password}
+                  onChange={handleChange}
+                  placeholder="Min 8 chars, 1 Upper, 1 Special"
+                  className="w-full pl-3.5 pr-10 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500 text-sm"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 focus:outline-none"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
             </div>
 
             <div>
               <label htmlFor="confirmPassword" className="block text-sm font-medium text-slate-700 mb-1">
                 Confirm Password <span className="text-rose-500">*</span>
               </label>
-              <input
-                type="password"
-                id="confirmPassword"
-                name="confirmPassword"
-                value={formData.confirmPassword}
-                onChange={handleChange}
-                placeholder="Re-enter password"
-                className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500 text-sm"
-                required
-              />
+              <div className="relative">
+                <input
+                  type={showConfirmPassword ? 'text' : 'password'}
+                  id="confirmPassword"
+                  name="confirmPassword"
+                  value={formData.confirmPassword}
+                  onChange={handleChange}
+                  placeholder="Re-enter password"
+                  className="w-full pl-3.5 pr-10 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500 text-sm"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword((prev) => !prev)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 focus:outline-none"
+                  aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+                >
+                  {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
             </div>
+
+            {/* Password strength checklist */}
+            {showPwHint && (
+              <div className="sm:col-span-2 p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs space-y-1.5">
+                <p className="font-semibold text-slate-700">Password requirements:</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 text-slate-600">
+                  <span className={pwRules.length ? 'text-emerald-600 flex items-center gap-1 font-medium' : 'text-slate-400 flex items-center gap-1'}>
+                    {pwRules.length ? <Check className="w-3.5 h-3.5" /> : <X className="w-3.5 h-3.5" />} At least 8 characters
+                  </span>
+                  <span className={pwRules.upper ? 'text-emerald-600 flex items-center gap-1 font-medium' : 'text-slate-400 flex items-center gap-1'}>
+                    {pwRules.upper ? <Check className="w-3.5 h-3.5" /> : <X className="w-3.5 h-3.5" />} 1 uppercase letter (A-Z)
+                  </span>
+                  <span className={pwRules.lower ? 'text-emerald-600 flex items-center gap-1 font-medium' : 'text-slate-400 flex items-center gap-1'}>
+                    {pwRules.lower ? <Check className="w-3.5 h-3.5" /> : <X className="w-3.5 h-3.5" />} 1 lowercase letter (a-z)
+                  </span>
+                  <span className={pwRules.digit ? 'text-emerald-600 flex items-center gap-1 font-medium' : 'text-slate-400 flex items-center gap-1'}>
+                    {pwRules.digit ? <Check className="w-3.5 h-3.5" /> : <X className="w-3.5 h-3.5" />} 1 number (0-9)
+                  </span>
+                  <span className={pwRules.special ? 'text-emerald-600 flex items-center gap-1 font-medium' : 'text-slate-400 flex items-center gap-1'}>
+                    {pwRules.special ? <Check className="w-3.5 h-3.5" /> : <X className="w-3.5 h-3.5" />} 1 special character (!@#$...)
+                  </span>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Terms & Privacy Consent */}

@@ -8,43 +8,55 @@ export const api = axios.create({
   },
 });
 
-let csrfTokenPromise: Promise<string> | null = null;
+let csrfToken: string | null = null;
+let csrfFetchPromise: Promise<string> | null = null;
 
 export async function fetchCsrfToken(): Promise<string> {
-  try {
-    const res = await axios.get('/api/auth/csrf-token', { withCredentials: true });
-    return res.data.csrfToken;
-  } catch {
-    return '';
-  }
+  if (csrfFetchPromise) return csrfFetchPromise;
+  csrfFetchPromise = axios
+    .get('/api/auth/csrf-token', { withCredentials: true })
+    .then((res) => {
+      csrfToken = res.data.csrfToken as string;
+      csrfFetchPromise = null;
+      return csrfToken;
+    })
+    .catch(() => {
+      csrfFetchPromise = null;
+      return '';
+    });
+  return csrfFetchPromise;
 }
 
-// Request interceptor to ensure CSRF token is present on state-mutating requests
+// Request interceptor — attach CSRF token to all state-mutating requests
 api.interceptors.request.use(async (config) => {
   const method = config.method?.toUpperCase();
   if (method && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
-    if (!csrfTokenPromise) {
-      csrfTokenPromise = fetchCsrfToken();
+    if (!csrfToken) {
+      await fetchCsrfToken();
     }
-    const token = await csrfTokenPromise;
-    if (token) {
-      config.headers['x-csrf-token'] = token;
+    if (csrfToken) {
+      config.headers['x-csrf-token'] = csrfToken;
     }
   }
   return config;
 });
 
-// Response interceptor to refresh CSRF token on 403 CSRF error
+// Response interceptor — refresh CSRF token on 403 CSRF_ERROR and retry once
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
-    if (error.response?.status === 403 && error.response?.data?.error?.code === 'CSRF_ERROR') {
-      csrfTokenPromise = fetchCsrfToken();
-      const newToken = await csrfTokenPromise;
-      if (newToken && error.config) {
-        error.config.headers['x-csrf-token'] = newToken;
-        return api.request(error.config);
+    const isCsrfError =
+      error.response?.status === 403 &&
+      error.response?.data?.error?.code === 'CSRF_ERROR';
+
+    if (isCsrfError && error.config && !error.config._csrfRetried) {
+      error.config._csrfRetried = true;
+      csrfToken = null; // force refresh
+      await fetchCsrfToken();
+      if (csrfToken) {
+        error.config.headers['x-csrf-token'] = csrfToken;
       }
+      return api.request(error.config);
     }
     return Promise.reject(error);
   }
