@@ -1,0 +1,32 @@
+export const EMPLOYMENT_TYPES = [
+  { value: 'private', label: 'Private Sector' },
+  { value: 'government', label: 'Government / Public Sector / PSU' },
+  { value: 'business', label: 'Business / Entrepreneur' },
+  { value: 'self_employed', label: 'Self-Employed / Professional' },
+  { value: 'freelance', label: 'Freelancer / Consultant' },
+  { value: 'student', label: 'Student / Pursuing Studies' },
+  { value: 'not_working', label: 'Not Working Currently' },
+  { value: 'homemaker', label: 'Homemaker' },
+  { value: 'other', label: 'Other Employment' },
+];
+
+export const OCCUPATION_SECTORS = [
+  'Software / Information Technology',
+  'Healthcare / Doctor / Medical',
+  'Civil Services / Administration',
+  'Banking / Financial Services / Insurance',
+  'Education / Teaching / Professor',
+  'Engineering / Construction',
+  'Legal / Judicial Services',
+  'Marketing / Advertising / PR',
+  'Media / Entertainment / Design',
+  'Retail / Trade / Commerce',
+  'Defense / Police / Armed Forces',
+  'Research / Science / Analytics',
+  'Hospitality / Aviation / Travel',
+  'Agriculture / Farming / Allied',
+  'Chartered Accountancy / Finance',
+  'Human Resources / Recruitment',
+  'Operations / Supply Chain',
+  'Other Occupation',
+];

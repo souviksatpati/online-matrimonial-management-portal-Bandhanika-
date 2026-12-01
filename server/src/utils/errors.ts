@@ -32,6 +32,15 @@ export class NotFoundError extends AppError {
   }
 }
 
+export class BadRequestError extends AppError {
+  constructor(message: string = 'Bad request', details?: unknown) {
+    super(message, 400, 'BAD_REQUEST', details);
+  }
+}
+
+export const AuthenticationError = UnauthorizedError;
+export const AuthorizationError = ForbiddenError;
+
 export class ConflictError extends AppError {
   constructor(message: string = 'Resource conflict') {
     super(message, 409, 'CONFLICT');

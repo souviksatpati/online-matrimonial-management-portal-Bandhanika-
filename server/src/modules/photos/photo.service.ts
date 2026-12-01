@@ -1,0 +1,374 @@
+import crypto from 'crypto';
+import { z } from 'zod';
+import { prisma } from '../../services/prisma.js';
+import { AppError, ForbiddenError, NotFoundError } from '../../utils/errors.js';
+import { storageService } from './localPrivateStorage.js';
+import { photoScanner } from './photoScanner.js';
+import { processUploadedImage, hammingDistance, blurImageBuffer } from './imageProcessor.js';
+import { signPhotoUrl, verifyPhotoSignature } from './signedUrl.js';
+
+const MAX_PHOTOS_PER_USER = 6;
+const DUPLICATE_HAMMING_THRESHOLD = 5;
+
+export const UploadMetaSchema = z.object({
+  rightsConfirmed: z.preprocess(
+    (v) => v === true || v === 'true',
+    z.literal(true, {
+      errorMap: () => ({ message: 'You must confirm photo ownership and consent before uploading.' }),
+    })
+  ),
+  visibility: z.enum(['everyone', 'connections', 'private']).default('everyone'),
+  isBlurred: z.preprocess((v) => v === true || v === 'true', z.boolean().default(false)),
+});
+
+export const UpdatePhotoSchema = z.object({
+  visibility: z.enum(['everyone', 'connections', 'private']).optional(),
+  isBlurred: z.boolean().optional(),
+  isMain: z.boolean().optional(),
+});
+
+export const ReorderPhotosSchema = z.object({
+  photoIds: z.array(z.string().uuid()).min(1).max(MAX_PHOTOS_PER_USER),
+});
+
+export class PhotoService {
+  private formatPhotoForOwner(photo: {
+    id: string;
+    userId: string;
+    isMain: boolean;
+    displayOrder: number;
+    visibility: string;
+    isBlurred: boolean;
+    status: string;
+    scanNote: string | null;
+    fileSizeBytes: number;
+    width: number;
+    height: number;
+    createdAt: Date;
+    photoHash?: { duplicateFlagged: boolean } | null;
+  }) {
+    const signedUrl = signPhotoUrl(photo.id, photo.userId, false);
+    const thumbnailUrl = signPhotoUrl(photo.id, photo.userId, true);
+    return {
+      id: photo.id,
+      dataUrl: signedUrl,
+      url: signedUrl,
+      thumbnailUrl,
+      isMain: photo.isMain,
+      displayOrder: photo.displayOrder,
+      visibility: photo.visibility as 'everyone' | 'connections' | 'private',
+      isBlurred: photo.isBlurred,
+      status: photo.status,
+      scanNote: photo.scanNote,
+      duplicateFlagged: photo.photoHash?.duplicateFlagged ?? false,
+      fileSizeBytes: photo.fileSizeBytes,
+      width: photo.width,
+      height: photo.height,
+      uploadedAt: photo.createdAt.toISOString(),
+    };
+  }
+
+  async uploadPhoto(
+    userId: string,
+    fileBuffer: Buffer,
+    rawMeta: unknown
+  ) {
+    const meta = UploadMetaSchema.parse(rawMeta);
+
+    const existingCount = await prisma.profilePhoto.count({ where: { userId } });
+    if (existingCount >= MAX_PHOTOS_PER_USER) {
+      throw new AppError(`You can upload up to ${MAX_PHOTOS_PER_USER} photos only.`, 400);
+    }
+
+    // 1. Validate content with sharp, strip EXIF/GPS, encode WebP + thumbnail, compute dHash
+    const processed = await processUploadedImage(fileBuffer);
+
+    // 2. Check cross-account duplicate perceptual hash (flag only, never auto-ban)
+    const otherHashes = await prisma.photoHash.findMany({
+      where: { userId: { not: userId } },
+      select: { photoId: true, phash: true },
+      take: 500,
+    });
+
+    let duplicateFlagged = false;
+    let matchedPhotoId: string | null = null;
+    for (const h of otherHashes) {
+      if (hammingDistance(processed.phash, h.phash) <= DUPLICATE_HAMMING_THRESHOLD) {
+        duplicateFlagged = true;
+        matchedPhotoId = h.photoId;
+        break;
+      }
+    }
+
+    // 3. Automated scan interface (dev stub -> pending_scan / pending manual review)
+    const scanResult = await photoScanner.scan(processed.mainBuffer);
+
+    // 4. Store in private storage (never static public folder)
+    const fileUuid = crypto.randomUUID();
+    const storageKey = `${userId}/${fileUuid}.webp`;
+    const thumbnailKey = `${userId}/${fileUuid}_thumb.webp`;
+
+    await storageService.putObject(storageKey, processed.mainBuffer, 'image/webp');
+    await storageService.putObject(thumbnailKey, processed.thumbnailBuffer, 'image/webp');
+
+    // 5. Persist DB records in a transaction
+    const isMain = existingCount === 0;
+    const created = await prisma.$transaction(async (tx: typeof prisma) => {
+      const photo = await tx.profilePhoto.create({
+        data: {
+          userId,
+          storageKey,
+          thumbnailKey,
+          mimeType: 'image/webp',
+          width: processed.width,
+          height: processed.height,
+          fileSizeBytes: processed.mainBuffer.length,
+          isMain,
+          displayOrder: existingCount,
+          visibility: meta.visibility,
+          isBlurred: meta.isBlurred,
+          status: scanResult.status,
+          scanNote: scanResult.note,
+          rightsConfirmed: true,
+        },
+      });
+
+      const hash = await tx.photoHash.create({
+        data: {
+          photoId: photo.id,
+          userId,
+          phash: processed.phash,
+          duplicateFlagged,
+          matchedPhotoId,
+        },
+      });
+
+      return { ...photo, photoHash: hash };
+    });
+
+    return this.formatPhotoForOwner(created);
+  }
+
+  async getMyPhotos(userId: string) {
+    const photos = await prisma.profilePhoto.findMany({
+      where: { userId },
+      include: { photoHash: { select: { duplicateFlagged: true } } },
+      orderBy: [{ displayOrder: 'asc' }, { createdAt: 'asc' }],
+    });
+    return photos.map((p: Parameters<PhotoService['formatPhotoForOwner']>[0]) =>
+      this.formatPhotoForOwner(p)
+    );
+  }
+
+  async updatePhoto(userId: string, photoId: string, rawBody: unknown) {
+    const body = UpdatePhotoSchema.parse(rawBody);
+    const existing = await prisma.profilePhoto.findUnique({
+      where: { id: photoId },
+      include: { photoHash: { select: { duplicateFlagged: true } } },
+    });
+
+    if (!existing || existing.userId !== userId) {
+      throw new ForbiddenError('You do not have permission to modify this photo.');
+    }
+
+    const updated = await prisma.$transaction(async (tx: typeof prisma) => {
+      if (body.isMain === true) {
+        await tx.profilePhoto.updateMany({
+          where: { userId },
+          data: { isMain: false },
+        });
+      }
+
+      return tx.profilePhoto.update({
+        where: { id: photoId },
+        data: {
+          ...(body.visibility !== undefined && { visibility: body.visibility }),
+          ...(body.isBlurred !== undefined && { isBlurred: body.isBlurred }),
+          ...(body.isMain !== undefined && { isMain: body.isMain }),
+        },
+        include: { photoHash: { select: { duplicateFlagged: true } } },
+      });
+    });
+
+    return this.formatPhotoForOwner(updated);
+  }
+
+  async reorderPhotos(userId: string, rawBody: unknown) {
+    const { photoIds } = ReorderPhotosSchema.parse(rawBody);
+    const owned = await prisma.profilePhoto.findMany({
+      where: { userId },
+      select: { id: true },
+    });
+    const ownedSet = new Set(owned.map((p: { id: string }) => p.id));
+
+    for (const id of photoIds) {
+      if (!ownedSet.has(id)) {
+        throw new ForbiddenError('One or more photos do not belong to your account.');
+      }
+    }
+
+    await prisma.$transaction(async (tx: typeof prisma) => {
+      for (let i = 0; i < photoIds.length; i++) {
+        await tx.profilePhoto.update({
+          where: { id: photoIds[i] },
+          data: { displayOrder: i },
+        });
+      }
+    });
+
+    return this.getMyPhotos(userId);
+  }
+
+  async deletePhoto(userId: string, photoId: string) {
+    const existing = await prisma.profilePhoto.findUnique({ where: { id: photoId } });
+    if (!existing || existing.userId !== userId) {
+      throw new ForbiddenError('You do not have permission to delete this photo.');
+    }
+
+    await prisma.$transaction(async (tx: typeof prisma) => {
+      await tx.profilePhoto.delete({ where: { id: photoId } });
+
+      if (existing.isMain) {
+        const nextPhoto = await tx.profilePhoto.findFirst({
+          where: { userId },
+          orderBy: [{ displayOrder: 'asc' }, { createdAt: 'asc' }],
+        });
+        if (nextPhoto) {
+          await tx.profilePhoto.update({
+            where: { id: nextPhoto.id },
+            data: { isMain: true },
+          });
+        }
+      }
+    });
+
+    // Remove stored files from private storage
+    await storageService.deleteObject(existing.storageKey);
+    await storageService.deleteObject(existing.thumbnailKey);
+
+    return { deleted: true, id: photoId };
+  }
+
+  /**
+   * Serves a photo through an authorized, short-lived signed URL.
+   * Enforces owner access, scan status, visibility, blur, and photo access requests.
+   */
+  async serveAuthorizedPhoto(
+    photoId: string,
+    viewerId: string,
+    params: { exp?: string; thumb?: string; sig?: string }
+  ): Promise<{ buffer: Buffer; contentType: string }> {
+    const { exp = '', thumb = '0', sig = '' } = params;
+
+    if (!verifyPhotoSignature(photoId, viewerId, exp, thumb, sig)) {
+      throw new ForbiddenError('Photo link is invalid or has expired.');
+    }
+
+    const photo = await prisma.profilePhoto.findUnique({ where: { id: photoId } });
+    if (!photo) {
+      throw new NotFoundError('Photo not found.');
+    }
+
+    const isOwner = photo.userId === viewerId;
+    const isConnected = false; // Step 5 connections will plug in here
+
+    if (!isOwner) {
+      if (photo.status !== 'approved') {
+        throw new ForbiddenError('This photo is not available for viewing.');
+      }
+
+      if (photo.visibility === 'connections' && !isConnected) {
+        throw new ForbiddenError('This photo is visible to accepted connections only.');
+      }
+
+      if (photo.visibility === 'private') {
+        const access = await prisma.photoAccessRequest.findUnique({
+          where: { requesterId_ownerId: { requesterId: viewerId, ownerId: photo.userId } },
+        });
+        if (!access || access.status !== 'APPROVED') {
+          throw new ForbiddenError('Private gallery access has not been granted.');
+        }
+      }
+    }
+
+    const key = thumb === '1' ? photo.thumbnailKey : photo.storageKey;
+    let buffer = await storageService.getObject(key);
+
+    if (photo.isBlurred && !isOwner && !isConnected) {
+      buffer = await blurImageBuffer(buffer);
+    }
+
+    await prisma.photoAccessLog.create({
+      data: {
+        photoId: photo.id,
+        ownerId: photo.userId,
+        actorId: viewerId,
+        eventType: 'view',
+      },
+    });
+
+    return { buffer, contentType: photo.mimeType || 'image/webp' };
+  }
+
+  // ─── Photo Access Requests (Private Gallery) ────────────────────────────────
+
+  async requestPhotoAccess(requesterId: string, ownerId: string) {
+    if (requesterId === ownerId) {
+      throw new AppError('You cannot request access to your own photos.', 400);
+    }
+
+    const owner = await prisma.user.findUnique({ where: { id: ownerId }, select: { id: true } });
+    if (!owner) {
+      throw new NotFoundError('Target applicant not found.');
+    }
+
+    const reqRecord = await prisma.photoAccessRequest.upsert({
+      where: { requesterId_ownerId: { requesterId, ownerId } },
+      create: { requesterId, ownerId, status: 'PENDING' },
+      update: { status: 'PENDING', decidedAt: null, revokedAt: null },
+    });
+
+    await prisma.photoAccessLog.create({
+      data: { ownerId, actorId: requesterId, eventType: 'request' },
+    });
+
+    return reqRecord;
+  }
+
+  async getReceivedAccessRequests(ownerId: string) {
+    return prisma.photoAccessRequest.findMany({
+      where: { ownerId },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async decidePhotoAccess(
+    ownerId: string,
+    requestId: string,
+    decision: 'approve' | 'deny' | 'revoke'
+  ) {
+    const existing = await prisma.photoAccessRequest.findUnique({ where: { id: requestId } });
+    if (!existing || existing.ownerId !== ownerId) {
+      throw new ForbiddenError('You do not have permission to manage this photo access request.');
+    }
+
+    const nextStatus =
+      decision === 'approve' ? 'APPROVED' : decision === 'deny' ? 'DENIED' : 'REVOKED';
+
+    const updated = await prisma.photoAccessRequest.update({
+      where: { id: requestId },
+      data: {
+        status: nextStatus,
+        ...(decision !== 'revoke' ? { decidedAt: new Date() } : { revokedAt: new Date() }),
+      },
+    });
+
+    await prisma.photoAccessLog.create({
+      data: { ownerId, actorId: ownerId, eventType: decision },
+    });
+
+    return updated;
+  }
+}
+
+export const photoService = new PhotoService();

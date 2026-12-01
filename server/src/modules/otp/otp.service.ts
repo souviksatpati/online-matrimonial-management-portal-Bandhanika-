@@ -7,9 +7,22 @@ import { AppError } from '../../utils/errors.js';
 
 export interface GenerateOtpParams {
   userId: string;
-  purpose: 'email_verify' | 'mobile_verify' | 'password_reset' | 'mobile_login';
+  purpose:
+    | 'email_verify'
+    | 'mobile_verify'
+    | 'password_reset'
+    | 'mobile_login'
+    | 'delegate_consent'
+    | 'profile_owner_consent'
+    | 'mobile_change';
   channel: 'email' | 'sms';
   recipient: string;
+}
+
+export interface OtpSendResult {
+  success: boolean;
+  nextResendInSeconds: number;
+  devOtp?: string;
 }
 
 export class OtpService {
@@ -17,7 +30,7 @@ export class OtpService {
    * Generate, hash and dispatch a new OTP.
    * Invalidates any active OTP for the same (userId, purpose).
    */
-  async createAndSendOtp(params: GenerateOtpParams): Promise<{ success: boolean; nextResendInSeconds: number }> {
+  async createAndSendOtp(params: GenerateOtpParams): Promise<OtpSendResult> {
     const { userId, purpose, channel, recipient } = params;
 
     // 1. Check existing active OTP for cooldown and max resend enforcement
@@ -108,6 +121,9 @@ export class OtpService {
     return {
       success: true,
       nextResendInSeconds: config.OTP_RESEND_COOLDOWN_SECONDS,
+      // In development only: return the plain OTP so the UI can display it.
+      // This field is NEVER present in production.
+      ...(config.NODE_ENV === 'development' && { devOtp: plainOtp }),
     };
   }
 
@@ -116,7 +132,14 @@ export class OtpService {
    */
   async verifyOtp(
     userId: string,
-    purpose: 'email_verify' | 'mobile_verify' | 'password_reset' | 'mobile_login',
+    purpose:
+      | 'email_verify'
+      | 'mobile_verify'
+      | 'password_reset'
+      | 'mobile_login'
+      | 'delegate_consent'
+      | 'profile_owner_consent'
+      | 'mobile_change',
     plainOtp: string
   ): Promise<boolean> {
     const otpRecord = await prisma.otpVerification.findFirst({

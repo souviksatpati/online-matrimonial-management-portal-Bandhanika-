@@ -1,204 +1,221 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext.js';
+import { BRAND } from '../../content/brand.js';
 import {
   Compass,
   ShieldCheck,
   Lock,
-  Heart,
   Sparkles,
   ArrowRight,
-  UserCheck,
   CheckCircle2,
-  PhoneCall,
   KeyRound,
+  LayoutDashboard,
 } from 'lucide-react';
-import headerImg from '../../assets/header.png';
+import compositeHeroImg from '../../assets/header-hero-composite.png';
+import floralBackdropImg from '../../assets/header-floral-backdrop.png';
+import cleanForegroundImg from '../../assets/header-clean-foreground.png';
+import logoImg from '../../assets/brand/logo.png';
+
+import { useSeoMeta } from '../../utils/useSeoMeta.js';
 
 export const LandingPage: React.FC = () => {
+  const { user } = useAuth();
+  const [searchParams] = useSearchParams();
+  const isSignedIn = !!user || searchParams.get('preview') === 'signed_in';
+
+  useSeoMeta({
+    title: 'Applicant-Only & Privacy-First Matrimony for India',
+    description: 'Find your life partner with direct dignity. No brokers, no public phone number leaks. Connect directly with verified matrimonial applicants across India.',
+    noIndex: false,
+  });
+
   return (
-    <div className="bg-slate-50 min-h-screen text-slate-900 flex flex-col">
-      {/* ─── Hero Section ────────────────────────────────────────── */}
-      <section className="relative overflow-hidden pt-8 pb-16 lg:pt-14 lg:pb-24 border-b border-slate-200 bg-gradient-to-b from-white via-rose-50/20 to-slate-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-            {/* Left Column: Headline & CTA */}
-            <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-rose-100 text-rose-700 text-xs sm:text-sm font-semibold tracking-wide">
-                <Sparkles className="w-4 h-4 text-rose-600" />
-                <span>Applicant-Only &middot; Privacy-First Matrimony for India</span>
-              </div>
+    <div className="relative min-h-screen min-h-svh w-full overflow-x-hidden flex flex-col justify-between bg-[#1f030a]">
+      {/* ─── Background Photo Layers (Edge to Edge, Zero Solid Black) ───── */}
+      <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none select-none">
+        {/*
+          1. Base Layer: Soft, bright, out-of-focus floral extension (no text, bright warm bokeh)
+        */}
+        <img
+          src={floralBackdropImg}
+          alt=""
+          fetchPriority="high"
+          className="absolute inset-0 h-full w-full object-cover object-left"
+        />
 
-              <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-extrabold text-slate-900 tracking-tight leading-tight">
-                Find Your Life Partner with{' '}
-                <span className="text-rose-600 underline decoration-rose-300 decoration-wavy underline-offset-8">
-                  Direct Dignity
-                </span>
-              </h1>
+        {/*
+          2. Foreground Layer (Desktop lg+): Clean cropped couple anchored to the right,
+             with left 18% feathered to transparent with mask-image for a seamless transition.
+        */}
+        <img
+          src={cleanForegroundImg}
+          alt=""
+          fetchPriority="high"
+          className="hidden lg:block absolute right-0 top-0 h-full w-[65%] min-w-[720px] object-cover object-left"
+          style={{
+            maskImage: 'linear-gradient(to right, transparent 0%, black 18%, black 100%)',
+            WebkitMaskImage: 'linear-gradient(to right, transparent 0%, black 18%, black 100%)',
+          }}
+        />
 
-              <p className="text-base sm:text-lg text-slate-600 max-w-2xl mx-auto lg:mx-0 leading-relaxed">
-                No third-party brokers, no hidden agents, no public phone number leaks. Connect directly with serious, verified matrimonial applicants across India under complete privacy and mutual consent.
-              </p>
+        {/*
+          3. Mobile Layer (<lg): Composite hero focused on the couple in the top half
+             so bride and groom faces remain bright, clear, and fully visible.
+        */}
+        <img
+          src={compositeHeroImg}
+          alt=""
+          className="lg:hidden absolute inset-0 h-full w-full object-cover object-[80%_6%]"
+        />
+      </div>
 
-              {/* Action Buttons */}
-              <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 pt-2">
-                <Link
-                  to="/register"
-                  id="explore-register-btn"
-                  className="w-full sm:w-auto px-8 py-3.5 bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white font-bold rounded-xl shadow-lg shadow-rose-600/25 hover:shadow-xl hover:shadow-rose-600/35 transition duration-200 text-base flex items-center justify-center gap-2 group"
-                >
-                  <Compass className="w-5 h-5 group-hover:rotate-45 transition-transform duration-300" />
-                  <span>Explore & Register Free</span>
-                  <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                </Link>
+      {/* ─── Light, Warm Semi-Transparent Scrim (Under 50% Opacity) ────── */}
+      {/*
+        Desktop (lg+): left-to-right gradient from rgba(55,5,20,0.48) to transparent by ~54% width.
+        Couple and faces (54-100%) have ZERO tint or overlay and stay 100% natural and bright.
+        Mobile (<lg): bottom-to-top gradient from rgba(45,5,18,0.85) in the lower half fading to
+        transparent at 68%, leaving faces in the top half clear.
+      */}
+      <div
+        className="absolute inset-0 z-10 pointer-events-none bg-gradient-to-t from-[rgba(45,5,18,0.85)] via-[rgba(45,5,18,0.55)] via-[50%] to-transparent to-[68%] lg:bg-gradient-to-r lg:from-[rgba(55,5,20,0.48)] lg:via-[rgba(55,5,20,0.30)] lg:via-[38%] lg:to-transparent lg:to-[54%]"
+        aria-hidden="true"
+      />
 
-                <Link
-                  to="/login"
-                  className="w-full sm:w-auto px-7 py-3.5 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-semibold rounded-xl transition duration-200 text-base flex items-center justify-center gap-2"
-                >
-                  <KeyRound className="w-4 h-4 text-slate-500" />
-                  <span>Applicant Sign In</span>
-                </Link>
-              </div>
+      {/* ─── Top Header: Brand Logo Card + Clear High-Contrast Action Button ── */}
+      <header className="relative z-20 w-full px-6 sm:px-10 lg:px-16 xl:px-20 pt-4 sm:pt-7 flex items-center justify-between gap-3 sm:gap-4">
+        {/* Logo enclosed in rounded ivory/white card */}
+        <Link
+          to="/"
+          className="inline-flex items-center bg-white/95 hover:bg-white backdrop-blur-md rounded-2xl px-2.5 py-1.5 sm:px-4 sm:py-2 shadow-lg shadow-black/25 border border-white/60 transition-transform duration-200 hover:scale-[1.02] focus:outline-none focus:ring-2 focus:ring-rose-400 shrink-0"
+          aria-label={BRAND.name}
+        >
+          <img
+            src={logoImg}
+            alt={BRAND.name}
+            className="h-10 sm:h-14 w-auto object-contain"
+            width={112}
+            height={56}
+          />
+        </Link>
 
-              {/* Trust Badges */}
-              <div className="pt-4 flex flex-wrap items-center justify-center lg:justify-start gap-6 text-xs text-slate-500 font-medium">
-                <div className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                  <span>100% Verified Contacts</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <Lock className="w-4 h-4 text-rose-600" />
-                  <span>DPDP Act 2023 Compliant</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4 text-rose-600" />
-                  <span>No Fake or Broker Profiles</span>
-                </div>
-              </div>
-            </div>
+        {/* High-Contrast Sign In / Dashboard Button (WCAG AA Compliant, min 44px) */}
+        <Link
+          to={isSignedIn ? '/dashboard' : '/login'}
+          id="header-action-btn"
+          className="inline-flex items-center justify-center shrink-0 min-h-[48px] px-5 sm:px-6 py-2.5 rounded-xl font-bold text-xs sm:text-base text-rose-700 bg-white hover:bg-rose-50 active:bg-rose-100 shadow-md shadow-black/30 border border-white focus:outline-none focus:ring-4 focus:ring-rose-500/50 transition-all duration-200"
+        >
+          {isSignedIn ? (
+            <>
+              <LayoutDashboard className="w-4 h-4 mr-2 text-rose-600" />
+              <span>Dashboard</span>
+            </>
+          ) : (
+            <>
+              <KeyRound className="w-4 h-4 mr-2 text-rose-600" />
+              <span>Sign In</span>
+            </>
+          )}
+        </Link>
+      </header>
 
-            {/* Right Column: Hero Image (header.png) */}
-            <div className="lg:col-span-5 relative flex items-center justify-center">
-              <div className="relative w-full max-w-lg lg:max-w-none">
-                {/* Decorative glow background */}
-                <div className="absolute -inset-1.5 bg-gradient-to-r from-rose-500 to-pink-500 rounded-3xl blur-xl opacity-30 animate-pulse"></div>
-
-                {/* Hero Photo Card */}
-                <div className="relative bg-white rounded-2xl p-2 sm:p-3 shadow-2xl border border-rose-100 overflow-hidden">
-                  <img
-                    src={headerImg}
-                    alt="Applicant Matrimonial Portal - Authentic Partner Match"
-                    className="w-full h-auto object-cover rounded-xl shadow-inner max-h-[460px]"
-                    loading="eager"
-                  />
-                  {/* Floating floating badge over image */}
-                  <div className="absolute bottom-6 left-6 right-6 bg-white/95 backdrop-blur-sm rounded-xl p-3 border border-rose-100 shadow-lg flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-rose-50 flex items-center justify-center text-rose-600">
-                        <Heart className="w-5 h-5 fill-rose-500 text-rose-500" />
-                      </div>
-                      <div>
-                        <p className="text-xs font-bold text-slate-900">Direct Applicant Matching</p>
-                        <p className="text-[11px] text-slate-500">Contact shared only after mutual consent</p>
-                      </div>
-                    </div>
-                    <Link
-                      to="/register"
-                      className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-lg shadow-sm whitespace-nowrap"
-                    >
-                      Join Now
-                    </Link>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ─── Pillars / Why Us Section ───────────────────────────── */}
-      <section className="py-14 sm:py-20 bg-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-3xl mx-auto mb-12 sm:mb-16">
-            <h2 className="text-xs sm:text-sm font-bold text-rose-600 uppercase tracking-widest">
-              Core Principles
-            </h2>
-            <p className="mt-2 text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-              Why Genuine Applicants Choose This Portal
-            </p>
-            <p className="mt-3 text-sm sm:text-base text-slate-600">
-              Traditional portals are filled with unverified numbers, commercial agents, and public spam. We built a platform designed purely for real marriage seekers.
-            </p>
+      {/* ─── Hero Content Column (Aligned with Logo, Max ~44% on Desktop) ─── */}
+      <main className="relative z-20 w-full px-6 sm:px-10 lg:px-16 xl:px-20 py-8 sm:py-12 my-auto pt-[36vh] lg:pt-8">
+        <div className="w-full lg:max-w-[44vw] xl:max-w-[560px] 2xl:max-w-[580px] space-y-5 sm:space-y-6 text-left">
+          {/* Tagline Badge (15-16px, semi-bold) */}
+          <div className="inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-rose-500/25 border border-rose-300/40 text-rose-100 text-[15px] font-semibold backdrop-blur-md shadow-md [text-shadow:_0_1px_4px_rgba(0,0,0,0.6)]">
+            <Sparkles className="w-4 h-4 text-rose-300 shrink-0" />
+            <span>Applicant-Only &middot; Privacy-First Matrimony for India</span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {/* Feature 1 */}
-            <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200/80 hover:border-rose-300 hover:shadow-md transition-all duration-200">
-              <div className="w-12 h-12 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center mb-5">
-                <UserCheck className="w-6 h-6" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900 mb-2">100% Applicant-Driven</h3>
-              <p className="text-sm text-slate-600 leading-relaxed">
-                Profiles are created and managed directly by the applicant or authorized parent delegate. No middle-agents, commission brokers, or bulk agency uploads.
-              </p>
-            </div>
+          {/* Main Headline (clamp(2.75rem, 5vw, 4.75rem), weight 800, line-height 1.05) */}
+          <h1
+            style={{
+              fontSize: 'clamp(2.75rem, 5vw, 4.75rem)',
+              lineHeight: 1.05,
+              fontWeight: 800,
+            }}
+            className="text-white tracking-tight [text-shadow:_0_2px_12px_rgba(0,0,0,0.85),_0_4px_24px_rgba(0,0,0,0.6)]"
+          >
+            Find Your Life Partner with{' '}
+            <span className="text-[#FFC76B] underline decoration-wavy decoration-rose-400 underline-offset-8 decoration-2 inline-block">
+              Direct Dignity
+            </span>
+          </h1>
 
-            {/* Feature 2 */}
-            <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200/80 hover:border-rose-300 hover:shadow-md transition-all duration-200">
-              <div className="w-12 h-12 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center mb-5">
-                <Lock className="w-6 h-6" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900 mb-2">Zero Public Contact Leaks</h3>
-              <p className="text-sm text-slate-600 leading-relaxed">
-                Phone numbers and email addresses are never displayed in public search. They can only be accessed after two applicants mutually accept an invitation.
-              </p>
-            </div>
-
-            {/* Feature 3 */}
-            <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200/80 hover:border-rose-300 hover:shadow-md transition-all duration-200">
-              <div className="w-12 h-12 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center mb-5">
-                <PhoneCall className="w-6 h-6" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900 mb-2">Dual OTP Verification</h3>
-              <p className="text-sm text-slate-600 leading-relaxed">
-                Every account requires verified email and Indian mobile number verification via secure OTP before gaining Contact Verified (Level 1) status.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ─── Call to Action Banner ───────────────────────────────── */}
-      <section className="bg-gradient-to-r from-rose-600 to-rose-700 py-12 text-white mt-auto">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 text-center space-y-5">
-          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-            Ready to find your match with complete privacy?
-          </h2>
-          <p className="text-rose-100 text-sm sm:text-base max-w-xl mx-auto">
-            Take the first step. Register in 2 minutes, verify your email and mobile, and connect with serious applicants.
+          {/* Subtext description (clamp(1.125rem, 1.6vw, 1.4rem), line-height 1.6) */}
+          <p
+            style={{
+              fontSize: 'clamp(1.125rem, 1.6vw, 1.4rem)',
+              lineHeight: 1.6,
+            }}
+            className="text-white/95 font-normal [text-shadow:_0_1px_8px_rgba(0,0,0,0.8)]"
+          >
+            No third-party brokers, no hidden agents, no public phone number leaks. Connect directly
+            with serious, verified matrimonial applicants across India under complete privacy and
+            mutual consent.
           </p>
-          <div className="pt-2">
+
+          {/* Working Action Buttons (Min height 56px, text 17-18px bold, wide padding) */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 pt-2">
             <Link
               to="/register"
-              className="inline-flex items-center gap-2 px-8 py-3 bg-white text-rose-600 hover:bg-rose-50 font-bold rounded-xl shadow-lg transition duration-200 text-sm sm:text-base"
+              id="explore-register-btn"
+              className="min-h-[56px] px-8 py-3.5 bg-[#C81E3D] hover:bg-[#b01633] active:bg-[#991129] text-white text-[17px] sm:text-[18px] font-bold rounded-2xl shadow-xl shadow-rose-950/60 hover:shadow-2xl hover:shadow-rose-700/40 transition duration-200 flex items-center justify-center gap-3 group focus:outline-none focus:ring-4 focus:ring-rose-500/50 [text-shadow:_0_1px_3px_rgba(0,0,0,0.5)]"
             >
-              <span>Explore & Get Started</span>
-              <ArrowRight className="w-4 h-4" />
+              <Compass className="w-5 h-5 group-hover:rotate-45 transition-transform duration-300" />
+              <span>Explore &amp; Register Free</span>
+              <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+            </Link>
+
+            <Link
+              to={isSignedIn ? '/dashboard' : '/login'}
+              id="applicant-signin-btn"
+              className="min-h-[56px] px-8 py-3.5 bg-white/15 hover:bg-white/25 active:bg-white/30 text-white text-[17px] sm:text-[18px] font-bold rounded-2xl backdrop-blur-md border-2 border-white/90 shadow-lg shadow-black/30 transition duration-200 flex items-center justify-center gap-2.5 focus:outline-none focus:ring-4 focus:ring-white/50 [text-shadow:_0_1px_4px_rgba(0,0,0,0.7)]"
+            >
+              {isSignedIn ? (
+                <>
+                  <LayoutDashboard className="w-5 h-5 text-rose-300" />
+                  <span>Go to Dashboard</span>
+                </>
+              ) : (
+                <>
+                  <KeyRound className="w-5 h-5 text-rose-300" />
+                  <span>Applicant Sign In</span>
+                </>
+              )}
             </Link>
           </div>
-        </div>
-      </section>
 
-      {/* ─── Footer ─────────────────────────────────────────────── */}
-      <footer className="bg-slate-900 text-slate-400 py-8 text-xs border-t border-slate-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <p>&copy; {new Date().getFullYear()} Applicant Matrimonial Portal. All rights reserved.</p>
-          <div className="flex items-center gap-6">
-            <span>Digital Personal Data Protection Act, 2023 Compliant</span>
-            <Link to="/register" className="hover:text-white transition">Register</Link>
-            <Link to="/login" className="hover:text-white transition">Sign In</Link>
+          {/* Trust Row (Verifiable claims per AGENTS.md D6, 15-16px, semi-bold, 20px icons) */}
+          <div className="pt-3 flex flex-wrap items-center gap-y-3 gap-x-6 text-[15px] text-white/95 font-semibold">
+            <div className="flex items-center gap-2.5 [text-shadow:_0_1px_6px_rgba(0,0,0,0.8)]">
+              <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
+              <span>Contact-verified profiles</span>
+            </div>
+            <div className="flex items-center gap-2.5 [text-shadow:_0_1px_6px_rgba(0,0,0,0.8)]">
+              <Lock className="w-5 h-5 text-rose-300 shrink-0" />
+              <span>Built with DPDP Act privacy principles</span>
+            </div>
+            <div className="flex items-center gap-2.5 [text-shadow:_0_1px_6px_rgba(0,0,0,0.8)]">
+              <ShieldCheck className="w-5 h-5 text-rose-300 shrink-0" />
+              <span>Report and block tools built in</span>
+            </div>
           </div>
         </div>
+      </main>
+
+      {/* ─── Bottom Footer (14-15px, readable with text-shadow) ────────── */}
+      <footer className="relative z-20 w-full px-6 sm:px-10 lg:px-16 xl:px-20 pb-5 text-[14px] text-white/90 flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-white/80 [text-shadow:_0_1px_4px_rgba(0,0,0,0.8)]">
+          <Link to="/how-it-works" className="hover:text-white underline underline-offset-4">How It Works</Link>
+          <Link to="/plans" className="hover:text-white underline underline-offset-4">Plans</Link>
+          <Link to="/about" className="hover:text-white underline underline-offset-4">About</Link>
+          <Link to="/safety" className="hover:text-white underline underline-offset-4">Safety</Link>
+          <Link to="/privacy" className="hover:text-white underline underline-offset-4">Privacy</Link>
+          <Link to="/contact" className="hover:text-white underline underline-offset-4">Contact</Link>
+        </div>
+        <p className="[text-shadow:_0_1px_6px_rgba(0,0,0,0.8)] font-medium text-xs sm:text-sm">{BRAND.legalCopyright}</p>
       </footer>
     </div>
   );

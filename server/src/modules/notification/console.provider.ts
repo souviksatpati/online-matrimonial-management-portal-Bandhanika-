@@ -11,9 +11,9 @@ export class ConsoleNotificationProvider implements INotificationProvider {
 
     // In development only, we output to stdout for manual testing.
     // In production, structured logger only logs the event without OTP value.
-    if (process.env.NODE_ENV !== 'production') {
+    if (process.env.NODE_ENV === 'development') {
       console.log(
-        `\n[DEV NOTIFICATION - ${params.channel.toUpperCase()}] To: ${params.recipient} | Purpose: ${params.purpose} | CODE: ${params.otp}\n`
+        `\n[DEV NOTIFICATION - ${params.channel.toUpperCase()}] [Bandhanika] To: ${maskedRecipient} | Purpose: ${params.purpose} | CODE: ${params.otp}\n`
       );
     }
 
@@ -35,9 +35,9 @@ export class ConsoleNotificationProvider implements INotificationProvider {
     const maskedRecipient =
       params.channel === 'email' ? maskEmail(params.recipient) : maskMobile(params.recipient);
 
-    if (process.env.NODE_ENV !== 'production') {
+    if (process.env.NODE_ENV === 'development') {
       console.log(
-        `\n[SECURITY ALERT - ${params.channel.toUpperCase()}] To: ${params.recipient} | Event: ${params.eventType} | Device: ${params.deviceSummary ?? 'Unknown'}\n`
+        `\n[SECURITY ALERT - ${params.channel.toUpperCase()}] [Bandhanika Security] To: ${maskedRecipient} | Event: ${params.eventType}\n`
       );
     }
 

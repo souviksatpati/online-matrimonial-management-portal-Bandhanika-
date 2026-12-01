@@ -3,9 +3,34 @@ import cookieParser from 'cookie-parser';
 import { helmetMiddleware, corsMiddleware } from './middleware/security.js';
 import { requestLogger } from './middleware/requestLogger.js';
 import { csrfProtection } from './middleware/csrf.js';
+import { apiRateLimiter } from './middleware/rateLimiter.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { authRouter } from './modules/auth/auth.router.js';
+import { profileRouter } from './modules/profile/profile.router.js';
+import { referenceRouter } from './modules/reference/reference.router.js';
+import { photoRouter, photoAccessRouter } from './modules/photos/photo.router.js';
+import { searchRouter } from './modules/search/search.router.js';
+import { matchesRouter } from './modules/matches/matches.router.js';
+import { shortlistRouter } from './modules/shortlist/shortlist.router.js';
+import { interestRouter } from './modules/interests/interest.router.js';
+import { connectionRouter, contactRequestRouter } from './modules/connections/connection.router.js';
+import { notificationsRouter } from './modules/notifications/notifications.router.js';
+import { adminRouter, publicSupportRouter, publicCmsRouter } from './modules/admin/admin.router.js';
+import { verificationRouter } from './modules/verification/verification.router.js';
+import { verificationAdminRouter } from './modules/verification/verification.admin.router.js';
+import { delegateRouter } from './modules/delegates/delegate.router.js';
+import { channelRouter } from './modules/channels/channel.router.js';
+import { privacyRouter } from './modules/privacy/privacy.router.js';
+import { accountRouter } from './modules/account/account.router.js';
+import { blockRouter } from './modules/blocks/block.router.js';
+import { paymentRouter, adminPaymentRouter } from './modules/payments/payment.router.js';
+import { startInterestExpiryScheduler } from './modules/jobs/interestExpiry.job.js';
+import { startVerificationRetentionScheduler } from './modules/jobs/verificationRetention.job.js';
+import { startAccountPurgeScheduler } from './modules/jobs/accountPurge.job.js';
+import { startInactivityScheduler } from './modules/jobs/inactivity.job.js';
+import { startSubscriptionExpiryScheduler } from './modules/jobs/subscriptionExpiry.job.js';
 import { NotFoundError } from './utils/errors.js';
+import { isDatabaseConnected } from './services/prisma.js';
 
 export const createApp = (): Express => {
   const app = express();
@@ -24,7 +49,7 @@ export const createApp = (): Express => {
   // 4. Cookie parser
   app.use(cookieParser());
 
-  // 5. Structured Request Logger (Strips passwords, tokens, OTPs)
+  // 5. Structured Request Logger (route metadata only; no request data)
   app.use(requestLogger);
 
   // 6. Friendly root endpoint for browser visits on port 5000
@@ -33,24 +58,24 @@ export const createApp = (): Express => {
       <!DOCTYPE html>
       <html>
         <head>
-          <title>Applicant Matrimonial Portal API</title>
+          <title>Bandhanika API</title>
           <meta name="viewport" content="width=device-width, initial-scale=1.0">
           <style>
             body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f8fafc; color: #0f172a; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 20px; box-sizing: border-box; }
             .card { background: white; border-radius: 12px; padding: 32px; max-width: 480px; width: 100%; box-shadow: 0 1px 3px rgba(0,0,0,0.1); border: 1px solid #e2e8f0; text-align: center; }
-            h1 { font-size: 20px; margin-bottom: 8px; color: #e11d48; }
+            h1 { font-size: 22px; margin-bottom: 8px; color: #be123c; font-weight: 700; }
             p { font-size: 14px; color: #64748b; margin-bottom: 24px; line-height: 1.5; }
-            .btn { display: inline-block; background: #e11d48; color: white; padding: 10px 20px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 14px; transition: background 0.2s; }
-            .btn:hover { background: #be123c; }
+            .btn { display: inline-block; background: #be123c; color: white; padding: 10px 20px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 14px; transition: background 0.2s; }
+            .btn:hover { background: #9f1239; }
             .links { margin-top: 24px; font-size: 12px; color: #94a3b8; }
             .links a { color: #64748b; text-decoration: underline; }
           </style>
         </head>
         <body>
           <div class="card">
-            <h1>Applicant Matrimonial Portal</h1>
-            <p>The backend API server is running on port 5000.<br>The frontend applicant web portal is at <strong>localhost:5173</strong>.</p>
-            <a href="http://localhost:5173" class="btn">Open Web Portal (localhost:5173)</a>
+            <h1>Bandhanika</h1>
+            <p>Where Every Heart Finds Its Connection.<br>The backend API server is running on port 5000.<br>The web portal is at <strong>localhost:5173</strong>.</p>
+            <a href="http://localhost:5173" class="btn">Open Bandhanika Portal (localhost:5173)</a>
             <div class="links">
               API Health: <a href="/api/health">/api/health</a>
             </div>
@@ -62,18 +87,51 @@ export const createApp = (): Express => {
 
   // 7. Health check endpoint (exempt from CSRF)
   app.get('/api/health', (_req: Request, res: Response) => {
+    const dbConnected = isDatabaseConnected();
     res.json({
-      status: 'ok',
-      service: 'applicant-matrimonial-portal',
+      status: dbConnected ? 'ok' : 'database unavailable',
+      service: 'bandhanika-api',
+      database: dbConnected ? 'ok' : 'database unavailable',
       timestamp: new Date().toISOString(),
     });
   });
 
-  // 7. CSRF Protection for state-modifying requests
+  // 7. General API rate limiting & CSRF Protection for state-modifying requests
+  app.use('/api', apiRateLimiter);
   app.use(csrfProtection);
 
   // 8. API Modules
   app.use('/api/auth', authRouter);
+  app.use('/api/verification', verificationRouter);
+  app.use('/api/admin/verification', verificationAdminRouter);
+  app.use('/api/delegates', delegateRouter);
+  app.use('/api/profile', profileRouter);
+  app.use('/api/photos', photoRouter);
+  app.use('/api/photo-access', photoAccessRouter);
+  app.use('/api/interests', interestRouter);
+  app.use('/api/connections', connectionRouter);
+  app.use('/api/contact-requests', contactRequestRouter);
+  app.use('/api', channelRouter);
+  app.use('/api/notifications', notificationsRouter);
+  app.use('/api/settings/privacy', privacyRouter);
+  app.use('/api/account', accountRouter);
+  app.use('/api/blocks', blockRouter);
+  app.use('/api', searchRouter);
+  app.use('/api', matchesRouter);
+  app.use('/api', shortlistRouter);
+  app.use('/api', referenceRouter);
+  app.use('/api', paymentRouter);
+  app.use('/api/admin', adminPaymentRouter);
+  app.use('/api/admin', adminRouter);
+  app.use('/api/support', publicSupportRouter);
+  app.use('/api/cms', publicCmsRouter);
+
+  // Start background jobs (skipped automatically in test env)
+  startInterestExpiryScheduler();
+  startVerificationRetentionScheduler();
+  startAccountPurgeScheduler();
+  startInactivityScheduler();
+  startSubscriptionExpiryScheduler();
 
   // 9. 404 Handler
   app.use((_req: Request, _res: Response, next) => {

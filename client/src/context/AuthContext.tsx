@@ -17,6 +17,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [loading, setLoading] = useState<boolean>(true);
 
   const checkAuth = useCallback(async () => {
+    // Development / Screenshot preview mode
+    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('preview') === 'signed_in') {
+      setUser({
+        id: 'usr_preview_applicant',
+        matrimonyId: 'MTRHDEV001',
+        fullName: 'Puja Satpati',
+        email: 'satpatipuja0@gmail.com',
+        mobile: '+919932843398',
+        gender: 'female',
+        dateOfBirth: '2002-09-01',
+        profileFor: 'self',
+        verificationLevel: 1,
+        emailVerified: true,
+        mobileVerified: true,
+        accountStatus: 'active',
+      });
+      setLoading(false);
+      return;
+    }
+
     try {
       setLoading(true);
       const res = await api.get('/auth/me');

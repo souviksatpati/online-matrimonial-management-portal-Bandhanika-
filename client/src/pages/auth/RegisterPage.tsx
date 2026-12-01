@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../../services/api.js';
+import { GoogleSignInButton } from '../../components/auth/GoogleSignInButton.js';
 import { ShieldCheck, UserCheck, Eye, EyeOff, Check, X } from 'lucide-react';
 
 export const RegisterPage: React.FC = () => {
@@ -70,6 +71,8 @@ export const RegisterPage: React.FC = () => {
             userId: res.data.data.userId,
             email: formData.email,
             mobile: formData.mobile,
+            devEmailOtp: res.data.data.devEmailOtp,
+            devMobileOtp: res.data.data.devMobileOtp,
           },
         });
       }
@@ -98,9 +101,9 @@ export const RegisterPage: React.FC = () => {
           <div className="inline-flex items-center justify-center w-12 h-12 bg-rose-50 text-rose-600 rounded-full mb-3">
             <UserCheck className="w-6 h-6" />
           </div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Create Applicant Account</h1>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Create Bandhanika Account</h1>
           <p className="text-sm text-slate-500 mt-1">
-            Privacy-first matrimonial portal for serious applicants.
+            Where Every Heart Finds Its Connection &middot; Privacy-first matrimonial portal.
           </p>
         </div>
 
@@ -114,6 +117,18 @@ export const RegisterPage: React.FC = () => {
             </ul>
           </div>
         )}
+
+        <div className="mb-5">
+          <GoogleSignInButton label="Sign up with Google" />
+          <div className="relative my-5">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t border-slate-200" />
+            </div>
+            <div className="relative flex justify-center text-xs uppercase">
+              <span className="bg-white px-2 text-slate-400">or register with email</span>
+            </div>
+          </div>
+        </div>
 
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
           {/* Profile For */}

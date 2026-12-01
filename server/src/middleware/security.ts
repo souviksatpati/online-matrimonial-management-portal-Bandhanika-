@@ -12,7 +12,7 @@ export const helmetMiddleware = helmet({
       scriptSrc: ["'self'"],
       styleSrc: ["'self'", "'unsafe-inline'"],
       imgSrc: ["'self'", 'data:', 'blob:'],
-      connectSrc: ["'self'", ...config.CORS_ALLOWED_ORIGINS.split(',')],
+      connectSrc: ["'self'", 'ws:', 'wss:', ...config.CORS_ALLOWED_ORIGINS.split(',')],
       fontSrc: ["'self'"],
       objectSrc: ["'none'"],
       mediaSrc: ["'self'"],

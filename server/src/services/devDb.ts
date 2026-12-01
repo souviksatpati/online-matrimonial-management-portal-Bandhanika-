@@ -81,6 +81,32 @@ export class FileBackedDevDb {
             dateOfBirth: new Date(user.dateOfBirth),
           };
         },
+        findUnique: async ({ where }: any) => {
+          const u = db.data.users.find((user: any) => {
+            if (where.id && user.id === where.id) return true;
+            if (where.email && user.email === where.email) return true;
+            if (where.mobile && user.mobile === where.mobile) return true;
+            if (where.matrimonyId && user.matrimonyId === where.matrimonyId) return true;
+            return false;
+          });
+          if (!u) return null;
+          return {
+            ...u,
+            createdAt: new Date(u.createdAt),
+            updatedAt: new Date(u.updatedAt),
+            dateOfBirth: new Date(u.dateOfBirth),
+            lockoutUntil: u.lockoutUntil ? new Date(u.lockoutUntil) : null,
+          };
+        },
+        update: async ({ where, data }: any) => {
+          const idx = db.data.users.findIndex((u: any) => u.id === where.id);
+          if (idx === -1) throw new Error('User not found');
+          const current = db.data.users[idx];
+          const updated = { ...current, ...data, updatedAt: new Date().toISOString() };
+          db.data.users[idx] = updated;
+          db.saveData();
+          return { ...updated, createdAt: new Date(updated.createdAt), updatedAt: new Date(updated.updatedAt), dateOfBirth: new Date(updated.dateOfBirth) };
+        },
       },
       userConsent: {
         create: async ({ data }: any) => {
@@ -96,6 +122,42 @@ export class FileBackedDevDb {
           db.data.activities.push(record);
           db.saveData();
           return record;
+        },
+      },
+      otpVerification: {
+        create: async ({ data }: any) => {
+          const otp = {
+            id: `otp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            ...data,
+            attemptCount: 0,
+            usedAt: null,
+            createdAt: new Date().toISOString(),
+            expiresAt: data.expiresAt instanceof Date ? data.expiresAt.toISOString() : data.expiresAt,
+            nextResendAt: data.nextResendAt ? (data.nextResendAt instanceof Date ? data.nextResendAt.toISOString() : data.nextResendAt) : null,
+          };
+          db.data.otps.push(otp);
+          db.saveData();
+          return { ...otp, createdAt: new Date(otp.createdAt), expiresAt: new Date(otp.expiresAt), nextResendAt: otp.nextResendAt ? new Date(otp.nextResendAt) : null };
+        },
+        updateMany: async ({ where, data }: any) => {
+          let count = 0;
+          for (const o of db.data.otps) {
+            if (where.userId && o.userId !== where.userId) continue;
+            if (where.purpose && o.purpose !== where.purpose) continue;
+            if (where.usedAt === null && o.usedAt !== null) continue;
+            if (data.usedAt) o.usedAt = data.usedAt instanceof Date ? data.usedAt.toISOString() : data.usedAt;
+            count++;
+          }
+          db.saveData();
+          return { count };
+        },
+      },
+      userVerification: {
+        create: async ({ data }: any) => {
+          const rec = { id: `uv_${Date.now()}`, ...data, verifiedAt: new Date().toISOString() };
+          db.data.verifications.push(rec);
+          db.saveData();
+          return { ...rec, verifiedAt: new Date(rec.verifiedAt) };
         },
       },
     };

@@ -1,12 +1,22 @@
-import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../../services/api.js';
 import { useAuth } from '../../context/AuthContext.js';
 import { Alert } from '../../components/ui/Alert.js';
+import { GoogleSignInButton } from '../../components/auth/GoogleSignInButton.js';
 import { LogIn, Smartphone, KeyRound, Eye, EyeOff } from 'lucide-react';
+
+const GOOGLE_ERROR_MESSAGES: Record<string, string> = {
+  google_not_configured: 'Google Sign-In is not configured on this server.',
+  google_cancelled: 'Google Sign-In was cancelled.',
+  google_invalid_request: 'Invalid Google Sign-In response. Please try again.',
+  google_auth_failed: 'Could not verify your Google account. Please try again.',
+  account_restricted: 'Your account is currently suspended, banned, or deactivated.',
+};
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { checkAuth } = useAuth();
 
   const [identifier, setIdentifier] = useState('');
@@ -14,6 +24,13 @@ export const LoginPage: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const errKey = searchParams.get('error');
+    if (errKey && GOOGLE_ERROR_MESSAGES[errKey]) {
+      setError(GOOGLE_ERROR_MESSAGES[errKey]);
+    }
+  }, [searchParams]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -43,7 +60,7 @@ export const LoginPage: React.FC = () => {
           <div className="inline-flex items-center justify-center w-12 h-12 bg-rose-50 text-rose-600 rounded-full mb-3">
             <LogIn className="w-6 h-6" />
           </div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Applicant Sign In</h1>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Bandhanika Sign In</h1>
           <p className="text-sm text-slate-500 mt-1">
             Access your verified matrimonial profile
           </p>
@@ -125,14 +142,18 @@ export const LoginPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Alternative: Mobile OTP Login */}
-        <Link
-          to="/login-otp"
-          className="w-full py-2.5 px-4 border border-slate-300 hover:bg-slate-50 text-slate-700 font-medium rounded-lg text-sm flex items-center justify-center gap-2 transition"
-        >
-          <Smartphone className="w-4 h-4 text-slate-500" />
-          <span>Sign In with Mobile OTP</span>
-        </Link>
+        <div className="space-y-3">
+          <GoogleSignInButton label="Continue with Google" />
+
+          {/* Alternative: Mobile OTP Login */}
+          <Link
+            to="/login-otp"
+            className="w-full py-2.5 px-4 border border-slate-300 hover:bg-slate-50 text-slate-700 font-medium rounded-lg text-sm flex items-center justify-center gap-2 transition"
+          >
+            <Smartphone className="w-4 h-4 text-slate-500" />
+            <span>Sign In with Mobile OTP</span>
+          </Link>
+        </div>
 
         <p className="text-center text-sm text-slate-500 mt-6 pt-4 border-t border-slate-100">
           New applicant?{' '}

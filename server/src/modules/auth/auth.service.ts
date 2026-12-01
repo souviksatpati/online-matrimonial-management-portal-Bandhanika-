@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../services/prisma.js';
 import { hashPassword, verifyPassword, dummyPasswordVerify } from '../../utils/password.js';
@@ -109,14 +110,14 @@ export class AuthService {
     });
 
     // Send dual verification codes: email OTP and mobile OTP
-    await otpService.createAndSendOtp({
+    const emailOtpResult = await otpService.createAndSendOtp({
       userId: user.id,
       purpose: 'email_verify',
       channel: 'email',
       recipient: user.email,
     });
 
-    await otpService.createAndSendOtp({
+    const mobileOtpResult = await otpService.createAndSendOtp({
       userId: user.id,
       purpose: 'mobile_verify',
       channel: 'sms',
@@ -127,6 +128,11 @@ export class AuthService {
       userId: user.id,
       matrimonyId: user.matrimonyId,
       message: 'Account registered successfully. Verification codes have been sent to your email and mobile.',
+      // Dev only: include OTPs in response for display in browser. Never present in production.
+      ...(config.NODE_ENV !== 'production' && {
+        devEmailOtp: (emailOtpResult as any).devOtp,
+        devMobileOtp: (mobileOtpResult as any).devOtp,
+      }),
     };
   }
 

@@ -73,3 +73,17 @@ export const passwordResetRateLimiter = rateLimit({
     'Too many password reset requests. Please try again later.'
   ),
 });
+
+/**
+ * General API rate limiter (defense-in-depth against DoS and scraping)
+ */
+export const apiRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: (req) => config.NODE_ENV === 'test' && req.headers['x-test-rate-limit'] !== 'true',
+  handler: createRateLimitHandler(
+    'Too many requests. Please slow down and try again shortly.'
+  ),
+});

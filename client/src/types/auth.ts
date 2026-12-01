@@ -5,6 +5,8 @@ export interface User {
   email: string;
   mobile: string;
   gender: string;
+  dateOfBirth?: string;
+  profileFor?: string;
   verificationLevel: number;
   emailVerified: boolean;
   mobileVerified: boolean;

@@ -27,6 +27,10 @@ export const csrfProtection = (req: Request, res: Response, next: NextFunction) 
   if (config.NODE_ENV === 'test' && req.headers['x-skip-csrf-for-test'] === 'true') {
     return next();
   }
+  // Exempt external payment webhooks (secured via provider cryptographic HMAC signature)
+  if (req.path === '/api/payments/webhook' || req.originalUrl === '/api/payments/webhook') {
+    return next();
+  }
   return doubleCsrfProtection(req, res, next);
 };
 

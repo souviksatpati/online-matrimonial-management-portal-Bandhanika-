@@ -7,8 +7,14 @@
     "client"
   ],
   "scripts": {
+    "dev": "node scripts/dev.js",
     "dev:server": "npm --workspace=server run dev",
     "dev:client": "npm --workspace=client run dev",
+    "db:start": "powershell -Command \"Start-Service postgresql* -ErrorAction SilentlyContinue; Write-Host 'PostgreSQL service check completed'\"",
+    "db:setup": "npm --workspace=server run prisma:migrate",
+    "db:view": "npm --workspace=server run prisma:studio",
+    "seed:dev": "npm --workspace=server run seed:dev",
+    "seed:admin": "npm --workspace=server run seed:admin",
     "build:server": "npm --workspace=server run build",
     "build:client": "npm --workspace=client run build",
     "build": "npm run build:server && npm run build:client",
@@ -23,7 +29,8 @@
     "typecheck": "npm run typecheck:server && npm run typecheck:client"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "playwright": "^1.65.1",
     "prettier": "^3.5.1"
   }
 }
-

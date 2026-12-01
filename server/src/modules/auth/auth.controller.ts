@@ -1,5 +1,10 @@
 import { Request, Response, NextFunction, CookieOptions } from 'express';
 import { authService } from './auth.service.js';
+import {
+  googleOAuthService,
+  GOOGLE_OAUTH_COOKIE,
+  GOOGLE_PENDING_COOKIE,
+} from './googleOAuth.service.js';
 import { sessionService } from '../session/session.service.js';
 import { config } from '../../config/index.js';
 import { CONSTANTS } from '../../config/constants.js';
@@ -15,6 +20,7 @@ import {
   ResendOtpSchema,
   ForgotPasswordSchema,
   ResetPasswordSchema,
+  GoogleCompleteSignupSchema,
 } from './auth.schema.js';
 
 const getSessionCookieOptions = (): CookieOptions => ({
@@ -302,6 +308,114 @@ export class AuthController {
       success: true,
       csrfToken,
     });
+  }
+
+  // 16. Google OAuth Start (GET /api/auth/google)
+  googleAuthStart(_req: Request, res: Response) {
+    if (!googleOAuthService.isConfigured()) {
+      res.redirect(`${config.CLIENT_APP_URL}/login?error=google_not_configured`);
+      return;
+    }
+
+    const { authUrl, stateCookieValue } = googleOAuthService.createAuthorizationRequest();
+    res.cookie(GOOGLE_OAUTH_COOKIE, stateCookieValue, {
+      httpOnly: true,
+      secure: config.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: 10 * 60 * 1000,
+      path: '/',
+    });
+    res.redirect(authUrl);
+  }
+
+  // 17. Google OAuth Callback (GET /api/auth/google/callback)
+  async googleAuthCallback(req: Request, res: Response) {
+    const stateCookie = req.cookies?.[GOOGLE_OAUTH_COOKIE] as string | undefined;
+    res.clearCookie(GOOGLE_OAUTH_COOKIE, { path: '/' });
+
+    if (req.query.error) {
+      res.redirect(`${config.CLIENT_APP_URL}/login?error=google_cancelled`);
+      return;
+    }
+
+    const code = typeof req.query.code === 'string' ? req.query.code : '';
+    const state = typeof req.query.state === 'string' ? req.query.state : '';
+
+    if (!code || !state) {
+      res.redirect(`${config.CLIENT_APP_URL}/login?error=google_invalid_request`);
+      return;
+    }
+
+    try {
+      const userInfo = await googleOAuthService.exchangeCodeForUserInfo(code, state, stateCookie);
+      const deviceInfo = getDeviceInfo(req);
+      const result = await googleOAuthService.handleGoogleUser(userInfo, deviceInfo);
+
+      if (result.status === 'RESTRICTED') {
+        res.redirect(`${config.CLIENT_APP_URL}/login?error=account_restricted`);
+        return;
+      }
+
+      if (result.status === 'NEW_USER') {
+        res.cookie(GOOGLE_PENDING_COOKIE, result.pendingToken, {
+          httpOnly: true,
+          secure: config.NODE_ENV === 'production',
+          sameSite: 'lax',
+          maxAge: 15 * 60 * 1000,
+          path: '/',
+        });
+        res.redirect(`${config.CLIENT_APP_URL}/google-signup`);
+        return;
+      }
+
+      res.cookie(CONSTANTS.SESSION_COOKIE_NAME, result.sessionToken, getSessionCookieOptions());
+      res.redirect(`${config.CLIENT_APP_URL}/dashboard`);
+    } catch {
+      res.redirect(`${config.CLIENT_APP_URL}/login?error=google_auth_failed`);
+    }
+  }
+
+  // 18. Pending Google Sign-Up Profile (GET /api/auth/google/pending)
+  getGooglePending(req: Request, res: Response, next: NextFunction) {
+    try {
+      const pendingCookie = req.cookies?.[GOOGLE_PENDING_COOKIE] as string | undefined;
+      const data = googleOAuthService.getPendingSignup(pendingCookie);
+      res.json({ success: true, data });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // 19. Complete Google Sign-Up (POST /api/auth/google/complete-signup)
+  async completeGoogleSignup(req: Request, res: Response, next: NextFunction) {
+    try {
+      const validated = GoogleCompleteSignupSchema.parse(req.body);
+      const pendingCookie = req.cookies?.[GOOGLE_PENDING_COOKIE] as string | undefined;
+      const deviceInfo = getDeviceInfo(req);
+      const ipAddress = req.ip || req.socket.remoteAddress;
+      const userAgent = req.get('user-agent');
+
+      const result = await googleOAuthService.completeGoogleSignup(
+        pendingCookie,
+        validated,
+        deviceInfo,
+        ipAddress,
+        userAgent
+      );
+
+      res.clearCookie(GOOGLE_PENDING_COOKIE, { path: '/' });
+      res.cookie(CONSTANTS.SESSION_COOKIE_NAME, result.sessionToken, getSessionCookieOptions());
+
+      res.status(201).json({
+        success: true,
+        data: {
+          user: result.user,
+          expiresAt: result.expiresAt,
+        },
+      });
+    } catch (error) {
+      next(error);
+    }
   }
 }
 

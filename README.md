@@ -1,4 +1,4 @@
-# Applicant-Only Online Matrimonial Portal (India)
+# Bandhanika — Where Every Heart Finds Its Connection
 
 A privacy-first, applicant-only online matrimonial platform designed in compliance with the **PRD v1.1** (`docs/PRD.md`) and the **Digital Personal Data Protection Act, 2023**.
 

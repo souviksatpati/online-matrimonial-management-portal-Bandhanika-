@@ -133,3 +133,35 @@ export type MobileLoginVerifyInput = z.infer<typeof MobileLoginVerifySchema>;
 export type ForgotPasswordInput = z.infer<typeof ForgotPasswordSchema>;
 export type ResetPasswordInput = z.infer<typeof ResetPasswordSchema>;
 
+export const GoogleCompleteSignupSchema = z.object({
+  fullName: z
+    .string()
+    .trim()
+    .min(2, 'Full name must be at least 2 characters')
+    .max(100, 'Full name cannot exceed 100 characters'),
+  mobile: z
+    .string()
+    .trim()
+    .regex(mobileRegex, 'Please enter a valid mobile number with country code (e.g. +919876543210)'),
+  gender: z.enum(['male', 'female', 'other'], {
+    errorMap: () => ({ message: 'Please select a valid gender option' }),
+  }),
+  dateOfBirth: z
+    .string()
+    .refine(
+      (val) => isAtLeast18YearsOld(val),
+      'You must be at least 18 years of age to register on this platform'
+    ),
+  profileFor: z.enum(CONSTANTS.PROFILE_FOR_VALUES, {
+    errorMap: () => ({ message: 'Please select who this profile is for' }),
+  }),
+  termsAccepted: z.literal(true, {
+    errorMap: () => ({ message: 'You must accept the Terms of Service and confirm 18+ eligibility' }),
+  }),
+  privacyAccepted: z.literal(true, {
+    errorMap: () => ({ message: 'You must acknowledge the Privacy Notice' }),
+  }),
+});
+
+export type GoogleCompleteSignupInput = z.infer<typeof GoogleCompleteSignupSchema>;
+

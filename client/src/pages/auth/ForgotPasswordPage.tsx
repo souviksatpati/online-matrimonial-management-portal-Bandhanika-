@@ -37,7 +37,7 @@ export const ForgotPasswordPage: React.FC = () => {
           </div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Reset Password</h1>
           <p className="text-sm text-slate-500 mt-1">
-            Section 17.1: Password reset through verified channel with no account enumeration.
+            Bandhanika secure password recovery through your verified channel.
           </p>
         </div>
 

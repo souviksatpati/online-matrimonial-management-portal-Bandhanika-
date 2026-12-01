@@ -2,7 +2,6 @@ import { Request, Response, NextFunction } from 'express';
 import { ZodError } from 'zod';
 import { AppError } from '../utils/errors.js';
 import { logger } from '../utils/logger.js';
-import { config } from '../config/index.js';
 
 export function errorHandler(
   err: Error | AppError | ZodError,
@@ -50,23 +49,36 @@ export function errorHandler(
     });
   }
 
-  // 4. Unexpected / System Errors
+  // 4. Unexpected / System Errors — always log full details server-side only
+  const isPrismaError =
+    err.message?.includes('prisma') ||
+    err.message?.includes('P1001') ||
+    err.message?.includes('P1002') ||
+    err.message?.includes("Can't reach database") ||
+    err.message?.toLowerCase().includes('database server') ||
+    err.constructor?.name?.startsWith('Prisma');
+
+  const route = req.route?.path
+    ? `${req.baseUrl}${req.route.path}`
+    : req.baseUrl || 'unmatched';
   logger.error({
     msg: 'Unhandled internal server error',
-    error: err.message,
-    stack: config.NODE_ENV !== 'production' ? err.stack : undefined,
-    url: req.originalUrl,
+    errorType: err.constructor?.name || 'Error',
+    errorCode: (err as Error & { code?: string }).code,
+    route,
     method: req.method,
   });
+
+  // Never send technical details (Prisma errors, stack traces, file paths) to the client
+  const friendlyMessage = isPrismaError
+    ? 'Our service is temporarily unavailable. Please try again in a few minutes.'
+    : 'An unexpected error occurred. Please try again later.';
 
   return res.status(500).json({
     success: false,
     error: {
       code: 'INTERNAL_SERVER_ERROR',
-      message:
-        config.NODE_ENV === 'production'
-          ? 'An unexpected error occurred. Please try again later.'
-          : err.message,
+      message: friendlyMessage,
     },
   });
 }

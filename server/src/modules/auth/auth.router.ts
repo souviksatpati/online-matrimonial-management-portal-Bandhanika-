@@ -21,6 +21,14 @@ authRouter.post('/verify-mobile', otpRateLimiter, (req, res, next) => authContro
 
 // Login & Authentication
 authRouter.post('/login', loginRateLimiter, (req, res, next) => authController.login(req, res, next));
+authRouter.get('/google', loginRateLimiter, (req, res) => authController.googleAuthStart(req, res));
+authRouter.get('/google/callback', loginRateLimiter, (req, res) =>
+  authController.googleAuthCallback(req, res)
+);
+authRouter.get('/google/pending', (req, res, next) => authController.getGooglePending(req, res, next));
+authRouter.post('/google/complete-signup', registerRateLimiter, (req, res, next) =>
+  authController.completeGoogleSignup(req, res, next)
+);
 authRouter.post('/login-otp/request', otpRateLimiter, (req, res, next) =>
   authController.requestMobileLoginOtp(req, res, next)
 );

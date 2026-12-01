@@ -1,0 +1,267 @@
+import React, { useEffect, useState } from 'react';
+import { useParams, Link } from 'react-router-dom';
+import { discoveryService } from '../../services/discoveryService.js';
+import { interactionService } from '../../services/interactionService.js';
+import { ArrowLeft, Bookmark, MapPin, Briefcase, GraduationCap, ShieldCheck, Users, User, Heart } from 'lucide-react';
+import { useSeoMeta } from '../../utils/useSeoMeta.js';
+
+export const PublicProfilePage: React.FC = () => {
+  const { matrimonyId } = useParams<{ matrimonyId: string }>();
+
+  useSeoMeta({
+    title: matrimonyId ? `Profile ${matrimonyId}` : 'Member Profile',
+    noIndex: true,
+  });
+  const [profile, setProfile] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [interestNote, setInterestNote] = useState('');
+  const [showNoteBox, setShowNoteBox] = useState(false);
+  const [sendingInterest, setSendingInterest] = useState(false);
+  const [interestSent, setInterestSent] = useState(false);
+  const [interestFeedback, setInterestFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!matrimonyId) return;
+    setLoading(true);
+    discoveryService
+      .getPublicProfile(matrimonyId)
+      .then((data) => setProfile(data))
+      .catch((err) => setError(err?.response?.data?.error?.message || 'Profile is not available.'))
+      .finally(() => setLoading(false));
+  }, [matrimonyId]);
+
+  const toggleShortlist = async () => {
+    if (!profile) return;
+    if (profile.isShortlisted) {
+      await discoveryService.removeShortlist(profile.userId);
+      setProfile({ ...profile, isShortlisted: false });
+    } else {
+      await discoveryService.addShortlist(profile.userId);
+      setProfile({ ...profile, isShortlisted: true });
+    }
+  };
+
+  const handleSendInterest = async () => {
+    if (!profile || sendingInterest || interestSent) return;
+    setSendingInterest(true);
+    setInterestFeedback(null);
+    try {
+      const res = await interactionService.sendInterest(
+        profile.userId,
+        interestNote.trim() || undefined
+      );
+      setInterestSent(true);
+      setShowNoteBox(false);
+      setInterestFeedback(
+        res.type === 'connected'
+          ? 'Mutual interest! You are now connected.'
+          : 'Interest sent! They will be notified.'
+      );
+    } catch (err: any) {
+      setInterestFeedback(err?.response?.data?.error?.message || 'Could not send interest.');
+    } finally {
+      setSendingInterest(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="max-w-4xl mx-auto px-4 py-12 text-center text-slate-500 text-sm">
+        Loading profile...
+      </div>
+    );
+  }
+
+  if (error || !profile) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 py-12 text-center space-y-4">
+        <p className="text-base font-bold text-slate-800">{error || 'Profile not found.'}</p>
+        <Link to="/search" className="inline-flex items-center gap-1.5 text-sm font-bold text-[#C81E3D]">
+          <ArrowLeft className="w-4 h-4" /> Back to Search
+        </Link>
+      </div>
+    );
+  }
+
+  const mainPhoto = profile.photos?.find((p: any) => p.isMain) || profile.photos?.[0];
+
+  return (
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+      <Link to="/search" className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900">
+        <ArrowLeft className="w-4 h-4" /> Back to Search
+      </Link>
+
+      <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="grid grid-cols-1 md:grid-cols-3">
+          {/* Left Photo Column */}
+          <div className="bg-gradient-to-br from-rose-50 to-amber-50 p-6 flex flex-col items-center justify-center border-b md:border-b-0 md:border-r border-slate-200">
+            {mainPhoto ? (
+              <img
+                src={mainPhoto.url}
+                alt={profile.fullName}
+                className="w-56 h-56 rounded-2xl object-cover shadow-md"
+              />
+            ) : (
+              <div className="w-56 h-56 rounded-2xl bg-white/80 flex flex-col items-center justify-center text-rose-300 border border-rose-100">
+                <User className="w-20 h-20" />
+                <span className="text-xs text-slate-400 mt-1">Photo hidden or not uploaded</span>
+              </div>
+            )}
+
+            {profile.verificationLevel >= 1 && (
+              <span className="mt-4 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">
+                <ShieldCheck className="w-4 h-4" />
+                {profile.verificationLabel}
+              </span>
+            )}
+          </div>
+
+          {/* Right Info Column */}
+          <div className="md:col-span-2 p-6 sm:p-8 space-y-6 text-left">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <h1 className="text-2xl font-extrabold text-slate-900">{profile.fullName}</h1>
+                <p className="text-sm text-slate-500 font-medium mt-0.5">
+                  {profile.matrimonyId} &middot; {profile.age} yrs &middot;{' '}
+                  <span className="capitalize">{profile.maritalStatus?.replace('_', ' ')}</span>
+                </p>
+                {profile.location && (
+                  <p className="text-xs text-slate-600 flex items-center gap-1 mt-1.5">
+                    <MapPin className="w-3.5 h-3.5 text-rose-600" />
+                    {[profile.location.city, profile.location.district, profile.location.state, profile.location.country]
+                      .filter(Boolean)
+                      .join(', ')}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={sendingInterest || interestSent}
+                  onClick={handleSendInterest}
+                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition ${interestSent
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-[#C81E3D] hover:bg-[#b01633] text-white disabled:opacity-50'
+                    }`}
+                >
+                  <Heart className={`w-4 h-4 ${interestSent ? 'fill-white' : ''}`} />
+                  {interestSent ? 'Interest Sent' : sendingInterest ? 'Sending...' : 'Send Interest'}
+                </button>
+                {!interestSent && (
+                  <button
+                    type="button"
+                    onClick={() => setShowNoteBox((prev) => !prev)}
+                    className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50"
+                  >
+                    {showNoteBox ? 'Hide Note' : '+ Note'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={toggleShortlist}
+                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl border text-xs font-bold transition ${profile.isShortlisted
+                      ? 'bg-rose-50 border-rose-200 text-rose-700'
+                      : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
+                    }`}
+                >
+                  <Bookmark className={`w-4 h-4 ${profile.isShortlisted ? 'fill-rose-600' : ''}`} />
+                  {profile.isShortlisted ? 'Shortlisted' : 'Shortlist'}
+                </button>
+              </div>
+            </div>
+
+            {showNoteBox && !interestSent && (
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
+                <label className="block text-xs font-bold text-slate-700">
+                  Optional Introduction Note (max 200 characters)
+                </label>
+                <textarea
+                  value={interestNote}
+                  onChange={(e) => setInterestNote(e.target.value.slice(0, 200))}
+                  rows={2}
+                  maxLength={200}
+                  placeholder="Write a polite, brief introduction..."
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-500/30"
+                />
+                <div className="flex items-center justify-between text-[11px] text-slate-500">
+                  <span>{interestNote.length}/200 characters</span>
+                  <button
+                    type="button"
+                    disabled={sendingInterest}
+                    onClick={handleSendInterest}
+                    className="px-3 py-1 rounded-lg bg-[#C81E3D] text-white font-bold hover:bg-[#b01633]"
+                  >
+                    Send with Note
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {interestFeedback && (
+              <div
+                className={`rounded-xl border px-4 py-2.5 text-xs font-semibold ${interestSent
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    : 'bg-rose-50 border-rose-200 text-rose-700'
+                  }`}
+              >
+                {interestFeedback}
+              </div>
+            )}
+
+            {profile.aboutYourself && (
+              <div>
+                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">About</h2>
+                <p className="text-sm text-slate-700 leading-relaxed">{profile.aboutYourself}</p>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100 text-xs">
+              <div>
+                <h3 className="font-bold text-slate-800 flex items-center gap-1.5 mb-2">
+                  <GraduationCap className="w-4 h-4 text-rose-600" /> Education
+                </h3>
+                {profile.educationList?.map((e: any) => (
+                  <p key={e.id} className="text-slate-600">
+                    {e.degree} — {e.college}
+                  </p>
+                ))}
+              </div>
+              <div>
+                <h3 className="font-bold text-slate-800 flex items-center gap-1.5 mb-2">
+                  <Briefcase className="w-4 h-4 text-rose-600" /> Career
+                </h3>
+                {profile.careerList?.map((c: any) => (
+                  <p key={c.id} className="text-slate-600">
+                    {c.designation} ({c.occupation})
+                    {c.companyName ? ` at ${c.companyName}` : ''}
+                    {c.annualIncome ? ` · ${c.annualIncome}` : ''}
+                  </p>
+                ))}
+              </div>
+            </div>
+
+            {profile.family && (
+              <div className="pt-2 border-t border-slate-100 text-xs">
+                <h3 className="font-bold text-slate-800 flex items-center gap-1.5 mb-1.5">
+                  <Users className="w-4 h-4 text-rose-600" /> Family
+                </h3>
+                <p className="text-slate-600 capitalize">
+                  {[profile.family.familyType, profile.family.familyStatus, profile.family.familyValues]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+                {profile.family.aboutFamily && <p className="text-slate-600 mt-1">{profile.family.aboutFamily}</p>}
+              </div>
+            )}
+
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-600">
+              Contact details (phone &amp; email) stay private by default and are never shown without explicit consent after mutual acceptance.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

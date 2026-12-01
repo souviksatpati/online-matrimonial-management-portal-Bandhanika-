@@ -1,0 +1,33 @@
+export const HIGHEST_EDUCATION_LEVELS = [
+  'Doctorate / Ph.D.',
+  'Masters / Post Graduate',
+  'Bachelors / Graduate',
+  'Diploma',
+  'Higher Secondary / 12th',
+  'Secondary / 10th',
+  'Other',
+];
+
+export const POPULAR_DEGREES = [
+  'B.Tech / B.E.',
+  'M.Tech / M.E.',
+  'MBBS',
+  'MD / MS',
+  'BDS / MDS',
+  'MBA / PGDM',
+  'B.Com',
+  'M.Com',
+  'B.Sc',
+  'M.Sc',
+  'B.A.',
+  'M.A.',
+  'BCA / MCA',
+  'B.Arch',
+  'LLB / LLM',
+  'CA / CS / ICWA',
+  'B.Pharm / M.Pharm',
+  'B.Ed / M.Ed',
+  'Ph.D.',
+  'Diploma / Polytechnic',
+  'Other Degree',
+];

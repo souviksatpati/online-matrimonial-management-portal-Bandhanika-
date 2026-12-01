@@ -50,11 +50,69 @@ const ConfigSchema = z.object({
   // Notification Provider
   NOTIFICATION_PROVIDER: z.enum(['console', 'mock', 'sms_dummy', 'email_dummy']).default('console'),
 
-  // Legal Flags
+  // Legal Flags & Profile Settings
   MARRIAGE_AGE_MALE_RESTRICTION: z.preprocess(
     (val) => val === 'true' || val === true,
     z.boolean().default(false)
   ),
+  REQUIRE_MANUAL_PROFILE_APPROVAL: z.preprocess(
+    (val) => val === 'true' || val === true,
+    z.boolean().default(false)
+  ),
+  FIELD_ENCRYPTION_KEY: z
+    .string()
+    .min(32, 'FIELD_ENCRYPTION_KEY must be at least 32 characters')
+    .default('dev_only_field_encryption_key_32_chars_min!'),
+
+  // Photo Storage & Security (Step 3)
+  STORAGE_PROVIDER: z.enum(['local', 's3']).default('local'),
+  ALLOW_LOCAL_STORAGE_IN_PROD: z.preprocess(
+    (val) => val === 'true' || val === true,
+    z.boolean().default(false)
+  ),
+  LOCAL_PRIVATE_UPLOAD_DIR: z.string().default('private-uploads'),
+  PHOTO_SIGNING_SECRET: z
+    .string()
+    .min(32, 'PHOTO_SIGNING_SECRET must be at least 32 characters')
+    .default('dev_only_photo_signing_secret_32_chars_min!'),
+  PHOTO_URL_TTL_SECONDS: z.coerce.number().default(300),
+  PHOTO_SCANNER_PROVIDER: z.enum(['manual_stub', 'external']).default('manual_stub'),
+
+  // Verification & Delegate Policies (Step 8, D12)
+  VERIFICATION_PROVIDER: z.enum(['manual_review', 'licensed_vendor']).default('manual_review'),
+  VERIFICATION_REVERIFY_MONTHS: z.coerce.number().int().min(1).default(24),
+  VERIFICATION_SELFIE_RETENTION_HOURS: z.coerce.number().int().min(0).default(24),
+  VERIFICATION_RETENTION_CHECK_INTERVAL_MINUTES: z.coerce.number().int().min(1).default(60),
+  VERIFICATION_SELFIE_MAX_BYTES: z.coerce.number().int().min(1024).default(5 * 1024 * 1024),
+  VERIFICATION_SELFIE_LINK_TTL_SECONDS: z.coerce.number().int().min(30).default(300),
+  VERIFICATION_LINK_SIGNING_SECRET: z
+    .string()
+    .min(32)
+    .default('dev_only_verification_link_secret_32_chars!'),
+  DELEGATE_INVITATION_EXPIRY_DAYS: z.coerce.number().int().min(1).default(7),
+
+  // Interests & Entitlements Defaults (D12 — Configurable, Step 5)
+  INTEREST_EXPIRY_DAYS: z.coerce.number().default(30),
+  INTEREST_DECLINE_COOLDOWN_DAYS: z.coerce.number().default(90),
+  INTEREST_WITHDRAW_COOLDOWN_DAYS: z.coerce.number().default(7),
+  FREE_DAILY_INTEREST_UNVERIFIED: z.coerce.number().default(5),
+  FREE_DAILY_INTEREST_VERIFIED: z.coerce.number().default(20),
+  FREE_MAX_PENDING_INTERESTS: z.coerce.number().default(100),
+  DAILY_INBOUND_INTEREST_CAP: z.coerce.number().default(30),
+
+  // Admin & Trust & Safety (D2, D3, §10.3 to §10.5, Step 7)
+  ADMIN_SESSION_TTL_HOURS: z.coerce.number().default(8),
+  ADMIN_TOTP_ENFORCED: z.coerce.boolean().default(false),
+  ADMIN_COOKIE_NAME: z.string().default('bandhanika_admin_session'),
+  GRIEVANCE_OFFICER_NAME: z.string().default('Souvik Banerjee'),
+  GRIEVANCE_OFFICER_EMAIL: z.string().default('grievance@bandhanika.com'),
+  GRIEVANCE_OFFICER_PHONE: z.string().default('+91 33 1234 5678'),
+
+  // Google OAuth 2.0
+  GOOGLE_CLIENT_ID: z.string().optional().default(''),
+  GOOGLE_CLIENT_SECRET: z.string().optional().default(''),
+  GOOGLE_CALLBACK_URL: z.string().default('http://localhost:5173/api/auth/google/callback'),
+  CLIENT_APP_URL: z.string().default('http://localhost:5173'),
 });
 
 export type AppConfig = z.infer<typeof ConfigSchema>;
@@ -85,3 +143,55 @@ try {
 }
 
 export const config = parsedConfig;
+
+// Production safety guard: refuse local photo storage unless explicitly allowed (Step 3)
+if (
+  config.NODE_ENV === 'production' &&
+  config.STORAGE_PROVIDER === 'local' &&
+  !config.ALLOW_LOCAL_STORAGE_IN_PROD
+) {
+  console.error(
+    'CRITICAL: Local photo storage is refused in production. Configure S3 storage or set ALLOW_LOCAL_STORAGE_IN_PROD=true.'
+  );
+  process.exit(1);
+}
+
+if (config.NODE_ENV === 'production' && config.VERIFICATION_PROVIDER === 'manual_review') {
+  console.error('CRITICAL: Manual verification review is a development provider and cannot run in production.');
+  process.exit(1);
+}
+
+if (
+  config.NODE_ENV === 'production' &&
+  config.VERIFICATION_LINK_SIGNING_SECRET.startsWith('dev_only_')
+) {
+  console.error('CRITICAL: Configure VERIFICATION_LINK_SIGNING_SECRET from an environment secret before production startup.');
+  process.exit(1);
+}
+
+if (config.NODE_ENV === 'production' && config.VERIFICATION_PROVIDER === 'licensed_vendor') {
+  console.error('CRITICAL: The licensed verification provider adapter is not implemented; production startup is refused.');
+  process.exit(1);
+}
+
+if (config.NODE_ENV === 'production') {
+  if (
+    config.SESSION_SECRET.startsWith('dev_') ||
+    config.CSRF_SECRET.startsWith('dev_') ||
+    config.FIELD_ENCRYPTION_KEY.startsWith('dev_only_') ||
+    config.PHOTO_SIGNING_SECRET.startsWith('dev_only_')
+  ) {
+    console.error('CRITICAL: Default/dev secrets are forbidden in production. Configure strong secrets in .env.');
+    process.exit(1);
+  }
+
+  if (['console', 'mock', 'sms_dummy', 'email_dummy'].includes(config.NOTIFICATION_PROVIDER)) {
+    console.error(`CRITICAL: Mock NOTIFICATION_PROVIDER (${config.NOTIFICATION_PROVIDER}) is forbidden in production.`);
+    process.exit(1);
+  }
+
+  if (config.PHOTO_SCANNER_PROVIDER === 'manual_stub') {
+    console.error('CRITICAL: PHOTO_SCANNER_PROVIDER=manual_stub is a development stub and cannot run in production.');
+    process.exit(1);
+  }
+}

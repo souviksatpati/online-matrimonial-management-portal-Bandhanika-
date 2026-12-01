@@ -10,7 +10,9 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
   const { user, loading } = useAuth();
   const location = useLocation();
 
-  if (loading) {
+  const isPreview = new URLSearchParams(location.search).get('preview') === 'signed_in';
+
+  if (loading && !isPreview) {
     return (
       <div className="min-h-[60vh] flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
@@ -21,7 +23,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
     );
   }
 
-  if (!user) {
+  if (!user && !isPreview) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 

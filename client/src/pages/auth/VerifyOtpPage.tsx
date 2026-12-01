@@ -8,10 +8,12 @@ export const VerifyOtpPage: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const state = (location.state as { userId?: string; email?: string; mobile?: string }) || {};
+  const state = (location.state as { userId?: string; email?: string; mobile?: string; devEmailOtp?: string; devMobileOtp?: string }) || {};
   const [userId, setUserId] = useState<string>(state.userId || '');
   const email = state.email || '';
   const mobile = state.mobile || '';
+  const devEmailOtp = state.devEmailOtp || '';
+  const devMobileOtp = state.devMobileOtp || '';
 
   const [activeTab, setActiveTab] = useState<'email' | 'mobile'>('email');
   const [emailOtp, setEmailOtp] = useState('');
@@ -103,12 +105,32 @@ export const VerifyOtpPage: React.FC = () => {
           </div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Verify Contact Details</h1>
           <p className="text-sm text-slate-500 mt-1">
-            Section 4.4 Tiered Verification: Both email and mobile must be verified to earn Level 1 Contact Verification.
+            Bandhanika Tiered Verification: Both email and mobile must be verified to earn Level 1 Contact Verification.
           </p>
         </div>
 
         {error && <div className="mb-4"><Alert type="error" message={error} /></div>}
         {successMsg && <div className="mb-4"><Alert type="success" message={successMsg} /></div>}
+
+        {/* Development mode: show OTPs in browser */}
+        {(devEmailOtp || devMobileOtp) && (
+          <div className="mb-5 p-4 rounded-lg border-2 border-dashed border-amber-400 bg-amber-50">
+            <p className="text-xs font-bold text-amber-800 uppercase tracking-wide mb-2">⚠ Development Mode — Your OTP Codes</p>
+            {devEmailOtp && (
+              <p className="text-sm text-amber-900">
+                <span className="font-semibold">Email OTP:</span>{' '}
+                <span className="font-mono font-bold text-lg tracking-widest">{devEmailOtp}</span>
+              </p>
+            )}
+            {devMobileOtp && (
+              <p className="text-sm text-amber-900 mt-1">
+                <span className="font-semibold">Mobile OTP:</span>{' '}
+                <span className="font-mono font-bold text-lg tracking-widest">{devMobileOtp}</span>
+              </p>
+            )}
+            <p className="text-xs text-amber-700 mt-2">These codes are only shown in development mode and are never shown in production.</p>
+          </div>
+        )}
 
         {!userId && (
           <div className="mb-4">
