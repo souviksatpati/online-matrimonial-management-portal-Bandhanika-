@@ -15,7 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import floralBackdropImg from '../../assets/header-floral-backdrop.png';
-import cleanForegroundImg from '../../assets/header-clean-foreground.png';
+import cleanForegroundImg from '../../assets/subhasis-hero.webp';
 import logoImg from '../../assets/brand/logo.png';
 import { useSeoMeta } from '../../utils/useSeoMeta.js';
 
@@ -142,12 +142,12 @@ export const LandingPage: React.FC = () => {
         />
         <img
           src={cleanForegroundImg}
-          alt=""
+          alt="Wedding couple ceremony"
           fetchPriority="high"
-          className="absolute right-0 top-0 h-full w-[66%] object-cover object-[68%_16%]"
+          className="absolute right-0 top-0 h-full w-[64%] object-cover object-[50%_14%]"
           style={{
-            maskImage: 'linear-gradient(to right, transparent 0%, black 16%, black 100%)',
-            WebkitMaskImage: 'linear-gradient(to right, transparent 0%, black 16%, black 100%)',
+            maskImage: 'linear-gradient(to right, transparent 0%, black 10%, black 100%)',
+            WebkitMaskImage: 'linear-gradient(to right, transparent 0%, black 10%, black 100%)',
           }}
         />
       </div>
@@ -168,7 +168,7 @@ export const LandingPage: React.FC = () => {
             src={cleanForegroundImg}
             alt="Indian wedding couple smiling together"
             fetchPriority="high"
-            className="w-full h-full object-cover object-[56%_18%]"
+            className="w-full h-full object-cover object-[50%_12%]"
           />
           <div
             className="absolute inset-x-0 bottom-0 h-24 pointer-events-none"
