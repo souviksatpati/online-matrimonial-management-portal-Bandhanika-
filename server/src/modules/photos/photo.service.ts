@@ -1,4 +1,6 @@
 import crypto from 'crypto';
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import { z } from 'zod';
 import { prisma } from '../../services/prisma.js';
 import { AppError, ForbiddenError, NotFoundError } from '../../utils/errors.js';
@@ -9,6 +11,19 @@ import { signPhotoUrl, verifyPhotoSignature } from './signedUrl.js';
 
 const MAX_PHOTOS_PER_USER = 6;
 const DUPLICATE_HAMMING_THRESHOLD = 5;
+
+const DEMO_PHOTO_MAP: Record<string, string> = {
+  BNKDEM01: 'men/man1.png',
+  BNKDEM02: 'men/man2.png',
+  BNKDEM03: 'men/man3.png',
+  BNKDEM04: 'men/man4.png',
+  BNKDEM05: 'men/man5.png',
+  BNKDEM06: 'women/woman1.png',
+  BNKDEM07: 'women/woman2.png',
+  BNKDEM08: 'women/woman3.png',
+  BNKDEM09: 'women/woman4.png',
+  BNKDEM10: 'women/woman5.png',
+};
 
 export const UploadMetaSchema = z.object({
   rightsConfirmed: z.preprocess(
@@ -292,7 +307,41 @@ export class PhotoService {
     }
 
     const key = thumb === '1' ? photo.thumbnailKey : photo.storageKey;
-    let buffer = await storageService.getObject(key);
+    let buffer: Buffer;
+    try {
+      buffer = await storageService.getObject(key);
+    } catch (err) {
+      if (key.endsWith('demo_main.webp') || key.endsWith('demo_thumb.webp')) {
+        const owner = await prisma.user.findUnique({
+          where: { id: photo.userId },
+          select: { matrimonyId: true },
+        });
+        const relPath = owner ? DEMO_PHOTO_MAP[owner.matrimonyId] : undefined;
+        if (!relPath) throw err;
+
+        const candidates = [
+          path.resolve(process.cwd(), '..', 'image', 'seed-photos', relPath),
+          path.resolve(process.cwd(), 'image', 'seed-photos', relPath),
+        ];
+        let raw: Buffer | null = null;
+        for (const p of candidates) {
+          try {
+            raw = await fs.readFile(p);
+            break;
+          } catch {
+            // Try next path
+          }
+        }
+        if (!raw) throw err;
+
+        const processed = await processUploadedImage(raw);
+        await storageService.putObject(photo.storageKey, processed.mainBuffer, 'image/webp');
+        await storageService.putObject(photo.thumbnailKey, processed.thumbnailBuffer, 'image/webp');
+        buffer = thumb === '1' ? processed.thumbnailBuffer : processed.mainBuffer;
+      } else {
+        throw err;
+      }
+    }
 
     if (photo.isBlurred && !isOwner && !isConnected) {
       buffer = await blurImageBuffer(buffer);
