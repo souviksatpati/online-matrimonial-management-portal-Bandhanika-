@@ -5,7 +5,7 @@ export const BRAND = {
   legalCopyright: `© ${new Date().getFullYear()} Bandhanika. All rights reserved.`,
   domain: 'bandhanika.com',
   metaDescription:
-    'Bandhanika — Where Every Heart Finds Its Connection. India’s privacy-first matrimonial portal for genuine applicants. Direct dignity, 100% verified contacts, zero brokers.',
+    'Bandhanika — A Better Way to Find Your Life Partner. No middlemen. No unwanted exposure. Just genuine connections, privacy-first matchmaking, and meaningful relationships built on mutual trust.',
   supportEmail: 'support@bandhanika.com',
 } as const;
 

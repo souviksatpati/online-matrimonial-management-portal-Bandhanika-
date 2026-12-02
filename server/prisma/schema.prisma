@@ -16,12 +16,13 @@ model User {
   fullName            String    @map("full_name") @db.VarChar(100)
   email               String    @unique @db.VarChar(254)
   googleId            String?   @unique @map("google_id") @db.VarChar(128)
-  mobile              String    @unique @db.VarChar(20)
+  mobile              String?   @unique @db.VarChar(20)
   pendingMobile       String?   @unique @map("pending_mobile") @db.VarChar(20)
   passwordHash        String    @map("password_hash")
-  gender              String    @db.VarChar(20) // male, female, other
-  dateOfBirth         DateTime  @map("date_of_birth") @db.Date
-  profileFor          String    @map("profile_for") @db.VarChar(30) // self, parent, guardian, sibling, relative, other
+  gender              String?   @db.VarChar(20) // male, female, other
+  dateOfBirth         DateTime? @map("date_of_birth") @db.Date
+  profileFor          String?   @map("profile_for") @db.VarChar(30) // self, parent, guardian, sibling, relative, other
+  isDemo              Boolean   @default(false) @map("is_demo")
   accountStatus       String    @default("pending_verification") @map("account_status") @db.VarChar(30) // pending_verification, active, deactivated, suspended, banned
   verificationLevel   Int       @default(0) @map("verification_level") // 0: Registered, 1: Contact verified, 2: Photo verified, 3: ID verified
   emailVerified       Boolean   @default(false) @map("email_verified")

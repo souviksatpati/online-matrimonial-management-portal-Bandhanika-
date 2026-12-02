@@ -370,6 +370,21 @@ export const PartialProfileDraftSchema = z
 
     accuracyConfirmed: z.boolean().optional(),
     currentStep: z.number().int().min(1).max(7).optional(),
+    profileFor: z.enum(['self', 'parent', 'guardian', 'sibling', 'relative', 'other']).optional(),
+    gender: z.enum(['male', 'female', 'other']).optional(),
+    dateOfBirth: z
+      .string()
+      .optional()
+      .refine((val) => {
+        if (!val) return true;
+        const dob = new Date(val);
+        if (isNaN(dob.getTime())) return false;
+        const today = new Date();
+        let age = today.getFullYear() - dob.getFullYear();
+        const m = today.getMonth() - dob.getMonth();
+        if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) age--;
+        return age >= 18;
+      }, 'You must be at least 18 years old'),
   })
   .superRefine((data, ctx) => {
     if (
@@ -417,3 +432,14 @@ export const PartialProfileDraftSchema = z
       });
     }
   });
+
+export const MobileOtpRequestSchema = z.object({
+  mobile: z
+    .string()
+    .trim()
+    .regex(/^\+?[1-9]\d{7,14}$/, 'Please enter a valid mobile number with country code (e.g. +919876543210)'),
+});
+
+export const MobileOtpVerifySchema = z.object({
+  otp: z.string().trim().length(6, 'Verification code must be 6 digits'),
+});

@@ -1,5 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+import '@fontsource/playfair-display/700.css';
 import { App } from './App.js';
 import './index.css';
 

@@ -101,10 +101,10 @@ export const HowItWorksPage: React.FC = () => {
 
         <div className="text-center pt-2">
           <Link
-            to="/register"
+            to="/login"
             className="inline-flex items-center gap-2 px-8 py-3.5 bg-[#C81E3D] hover:bg-[#b01633] text-white font-bold rounded-xl shadow-md transition"
           >
-            <span>Register Free Today</span>
+            <span>Sign in / Sign up</span>
           </Link>
         </div>
       </div>

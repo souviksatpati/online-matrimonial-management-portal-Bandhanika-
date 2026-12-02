@@ -56,6 +56,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       await api.post('/auth/logout');
     } finally {
+      if (typeof window !== 'undefined') {
+        const clearDraftKeys = (storage: Storage) => {
+          const keysToRemove: string[] = [];
+          for (let i = 0; i < storage.length; i++) {
+            const key = storage.key(i);
+            if (key && /draft|wizard/i.test(key)) {
+              keysToRemove.push(key);
+            }
+          }
+          keysToRemove.forEach((k) => storage.removeItem(k));
+        };
+        clearDraftKeys(window.localStorage);
+        clearDraftKeys(window.sessionStorage);
+      }
       setUser(null);
     }
   };

@@ -1,6 +1,29 @@
 # Project Progress & Status
 
 ## What is DONE
+- **Big Change Request — PART F (Full Verification & Multi-Viewport Screenshots)**:
+  - Added `partf.scripts.and.returning.test.ts` covering mocked Google OAuth callback (PKCE + state + nonce + RS256 ID token), consent enforcement, returning-user `ACTIVE` profile state, `db:seed-demo` idempotency, and `db:clean-demo`.
+  - Verified landing page (`1366x768`, `1536x864`, `1920x1080`, `390x844`), sign-in card, dashboard before/after details, and right-side wizard drawer via Playwright (`docs/screenshots/partf/`).
+- **Big Change Request — PART E (10 Fictional Demo Profiles & AI Portraits)**:
+  - Generated 10 synthetic adult Indian portraits (5 men, 5 women) via `image-generator` into `image/seed-photos/men/` and `image/seed-photos/women/` and processed them through `sharp` + `LocalPrivateStorage` (WebP, EXIF stripped, thumbnail, dHash).
+  - Added `npm run db:seed-demo` and `npm run db:clean-demo` (refuse production, idempotent, `is_demo = true`), seeding 10 diverse fictional profiles (ages 25–34, 10 cities, including one divorced profile with 1 child).
+- **Big Change Request — PART D (Dashboard Header, Right Card, Drawer & Returning-User Logic)**:
+  - Replaced the floating overlay header on `/dashboard` with a slim solid `#FFFDF9` top bar (`h-14`) in `Navbar.tsx` so `sec.png` and its top-left `"Bandhanika"` wordmark remain 100% uncovered.
+  - Moved the compact Details Card (`~410–430px`, `bg-[#FFFDF9]/96`, WCAG AA dark text) to the right side over the empty peach area of `sec.png`, and converted the expanded wizard into a full-height right-side drawer (`w-[min(640px,92vw)]`) with internal scroll, sticky header/footer, `Esc` and Minimise support.
+  - Enforced returning-user label logic: shows `"Enter Your Details"` / `"Continue Your Details (xx%)"` while incomplete, and ONLY `"Change Your Details"` once confirmed/published.
+- **Big Change Request — PART C (Landing Page 100svh & Clean Hero)**:
+  - Removed ghost text `"ngs"` from `header-clean-foreground.png` & `header-hero-composite.png` and smoothed `header-floral-backdrop.png` to eliminate the muddy smudge.
+  - Rebuilt `LandingPage.tsx` to fit cleanly in `100svh` on desktop (`1366x768`, `1536x864`, `1920x1080`) with zero vertical scroll, keeping both bride and groom faces visible (`object-[68%_16%]`).
+  - Embedded the compact Google Sign-In card (2 required checkboxes + official Google button + dev picker) and a Sign-In modal triggered from the top-right button, with D6-compliant trust badges.
+- **Big Change Request — PART B (Google-Only Sign-In & Onboarding)**:
+  - Unified `/login` and `/register` onto one Google-only sign-in card (`SignInCard.tsx`) with Google's official button style and two required consent checkboxes (Terms 18+ matrimonial use, DPDP Act 2023 Privacy Notice).
+  - Upgraded `googleOAuth.service.ts` to full OAuth 2.0 Authorization Code + PKCE (`S256`) + `state` + `nonce` + RS256 JWKS `id_token` verification, `openid email profile` scopes only, zero Google token storage, and server-side consent enforcement before creating any new user.
+  - Added development-only sign-in picker (`ENABLE_DEV_LOGIN=true`, refused in production) listing demo users and a blank new user.
+  - Moved `profileFor`, `gender`, `dateOfBirth` (18+ server-validated), and `mobile` + OTP verification (`POST /api/profile/mobile-otp/request`, `/verify`) into Step 1 of the details wizard (`LockedRegistrationFields.tsx`).
+- **Big Change Request — PART A (Backup & Clean Development Database)**:
+  - Created full PostgreSQL backup `E:\matrimonial_portal\backups\bandhanika_20261202_093309.dump` (251.95 KB) via `scripts/backup.ps1`.
+  - Added `npm run db:clean` (`server/src/scripts/dbClean.ts`), which refuses production, prompts for `YES` confirmation, truncates all user/application data tables while preserving schema, migrations, plans, settings, reference tables, and admin accounts, and clears `server/private-uploads/`.
+  - Cleared browser-side draft/wizard `localStorage` and `sessionStorage` keys on sign-out in `AuthContext.tsx`.
 - **Google OAuth 2.0 Login & Sign-Up**:
   - **Database Migration (`20261201194000_add_google_oauth`)**: Added nullable unique `google_id` on `users`.
   - **Backend (`googleOAuth.service.ts`, `auth.controller.ts`, `auth.router.ts`)**: Implemented OAuth 2.0 Authorization Code + PKCE (`S256`) + HMAC-signed `HttpOnly` `state` cookie flow (`GET /api/auth/google`, `GET /api/auth/google/callback`). Existing verified accounts sign in directly; new Google users are directed via a signed 15-minute `HttpOnly` pending cookie (`GET /api/auth/google/pending`, `POST /api/auth/google/complete-signup`) to provide required matrimonial fields (`mobile`, `gender`, `dateOfBirth` 18+, `profileFor`, and DPDP Act consents) before account creation.
@@ -234,3 +257,10 @@
 - Run server only: `npm run dev:server` (http://localhost:5000)
 - View database in browser: `npm run db:view`
 - Run tests: `npm test`
+
+### UI Cleanup (Landing, Login, Hidden Dev-Login & Logo Links)
+- **Landing page (`/`):** Removed the sign-in card, consent checkboxes, and dev sign-in dropdown. Added a single crimson **"Sign in / Sign up with Google"** button (`min-h-[52px]`) linking to `/login`, with top-right **"Sign In"** also linking to `/login` (both switch to **"Go to Dashboard"** when signed in).
+- **Single sign-in/sign-up page (`/login`):** Removed the dev sign-in block and header `"Register"` / extra `"Sign In"` links; fixed header height/padding so the logo is not clipped; `/register` redirects to `/login`; replaced `"Register Free"` / `"Explore & Register"` wording with `"Sign in / Sign up"`.
+- **Hidden development test sign-in:** Moved the demo account picker + `"Dev Sign In"` to `http://localhost:5173/dev-login` (not linked anywhere, rendered only in development when `ENABLE_DEV_LOGIN=true`, disabled in production builds and refused by the server in production).
+- **Logo links:** Every Bandhanika logo across signed-out and signed-in views (except the untouched Admin Panel and the dashboard background artwork) links to `/`, with pointer cursor, keyboard focus ring, and `alt="Bandhanika, go to home page"`. Signed-in users on `/` are never auto-redirected away.
+- **Hero Typography & Copy (`/`):** Updated landing page copy in [hero.ts](file:///E:/matrimonial_portal/client/src/content/hero.ts), `index.html`, `brand.ts`, and `translations.ts` to *"A Better Way to Find Your Life Partner."* and *"No middlemen. No unwanted exposure. Just genuine connections, privacy-first matchmaking, and meaningful relationships built on mutual trust."*, styled with local `@fontsource/playfair-display` (700), warm ivory + gold gradient, no underline, and WCAG AA contrast verified across desktop and mobile.

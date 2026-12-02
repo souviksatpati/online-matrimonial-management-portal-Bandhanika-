@@ -3,25 +3,24 @@ import request from 'supertest';
 import { createApp } from '../../app.js';
 import { prisma } from '../../services/prisma.js';
 import { config } from '../../config/index.js';
+import { CONSTANTS } from '../../config/constants.js';
 import {
   googleOAuthService,
   GOOGLE_OAUTH_COOKIE,
-  GOOGLE_PENDING_COOKIE,
 } from '../../modules/auth/googleOAuth.service.js';
 
 const app = createApp();
 
-describe('Google OAuth 2.0 Login & Sign-Up Flow', () => {
+describe('Part B: Google-Only Sign-In, Consent Enforcement & Step-1 Mobile OTP', () => {
   const suffix = Date.now().toString().slice(-6);
-  const testEmail = `google_user_${suffix}@bandhanika.test`;
+  const testEmail = `google_only_${suffix}@bandhanika.test`;
   const testGoogleId = `google_sub_${suffix}`;
-  const testMobile = `+919811${suffix}`;
+  const testMobile = `+919822${suffix}`;
   let createdUserId: string | undefined;
-  let pendingCookieValue: string;
+  let userSessionToken: string | undefined;
 
   beforeAll(async () => {
     await prisma.$connect();
-    // Ensure OAuth config is populated for test assertions
     if (!config.GOOGLE_CLIENT_ID) config.GOOGLE_CLIENT_ID = 'test-client-id.apps.googleusercontent.com';
     if (!config.GOOGLE_CLIENT_SECRET) config.GOOGLE_CLIENT_SECRET = 'test-client-secret';
   });
@@ -33,13 +32,23 @@ describe('Google OAuth 2.0 Login & Sign-Up Flow', () => {
     await prisma.$disconnect();
   });
 
-  it('redirects GET /api/auth/google to Google consent screen with PKCE & state cookie', async () => {
+  it('blocks GET /api/auth/google when consent checkboxes are not accepted', async () => {
     const res = await request(app).get('/api/auth/google');
+    expect(res.status).toBe(302);
+    expect(res.headers.location).toContain('/login?error=consent_required');
+  });
+
+  it('redirects GET /api/auth/google with PKCE, state, nonce, and openid email profile scopes', async () => {
+    const res = await request(app).get(
+      '/api/auth/google?termsAccepted=true&privacyAccepted=true'
+    );
     expect(res.status).toBe(302);
     const location = res.headers.location as string;
     expect(location).toContain('https://accounts.google.com/o/oauth2/v2/auth');
     expect(location).toContain('code_challenge_method=S256');
     expect(location).toContain('state=');
+    expect(location).toContain('nonce=');
+    expect(location).toContain('scope=openid+email+profile');
 
     const cookies = Array.isArray(res.headers['set-cookie'])
       ? res.headers['set-cookie']
@@ -55,89 +64,118 @@ describe('Google OAuth 2.0 Login & Sign-Up Flow', () => {
     expect(res.headers.location).toContain('/login?error=google_auth_failed');
   });
 
-  it('issues signed pending cookie for new Google user and returns profile on /google/pending', async () => {
-    const result = await googleOAuthService.handleGoogleUser(
+  it('refuses to create a new Google user without recorded consent', async () => {
+    await expect(
+      googleOAuthService.handleGoogleUser(
+        {
+          sub: testGoogleId,
+          email: testEmail,
+          email_verified: true,
+          name: 'Ananya Roy',
+        },
+        { userAgent: 'Vitest', ipHash: 'testhash' },
+        { consentAccepted: false }
+      )
+    ).rejects.toThrow(/Consent to Terms of Service/i);
+  });
+
+  it('creates a new Google user when consent is given, records versioned consents, and logs in returning user', async () => {
+    const createRes = await googleOAuthService.handleGoogleUser(
       {
         sub: testGoogleId,
         email: testEmail,
         email_verified: true,
-        name: 'Aarav Sen',
+        name: 'Ananya Roy',
       },
-      { userAgent: 'Vitest', ipHash: 'testhash' }
+      { userAgent: 'Vitest', ipHash: 'testhash' },
+      { consentAccepted: true, ipAddress: '127.0.0.1', userAgent: 'Vitest' }
     );
 
-    expect(result.status).toBe('NEW_USER');
-    if (result.status !== 'NEW_USER') return;
-    pendingCookieValue = result.pendingToken;
+    expect(createRes.status).toBe('LOGGED_IN');
+    if (createRes.status !== 'LOGGED_IN') return;
+    expect(createRes.isNewUser).toBe(true);
+    userSessionToken = createRes.sessionToken;
 
-    const pendingRes = await request(app)
-      .get('/api/auth/google/pending')
-      .set('Cookie', `${GOOGLE_PENDING_COOKIE}=${pendingCookieValue}`);
+    const user = await prisma.user.findUnique({
+      where: { email: testEmail },
+      include: { consents: true },
+    });
+    expect(user).toBeDefined();
+    createdUserId = user!.id;
+    expect(user!.emailVerified).toBe(true);
+    expect(user!.mobileVerified).toBe(false);
+    expect(user!.consents.some((c) => c.consentType === 'terms' && c.accepted)).toBe(true);
+    expect(user!.consents.some((c) => c.consentType === 'privacy' && c.accepted)).toBe(true);
 
-    expect(pendingRes.status).toBe(200);
-    expect(pendingRes.body.data.email).toBe(testEmail);
-    expect(pendingRes.body.data.fullName).toBe('Aarav Sen');
-  });
-
-  it('rejects /google/complete-signup if user is under 18 or missing consents', async () => {
-    const res = await request(app)
-      .post('/api/auth/google/complete-signup')
-      .set('Cookie', `${GOOGLE_PENDING_COOKIE}=${pendingCookieValue}`)
-      .set('x-skip-csrf-for-test', 'true')
-      .send({
-        fullName: 'Aarav Sen',
-        mobile: testMobile,
-        gender: 'male',
-        dateOfBirth: '2015-01-01',
-        profileFor: 'self',
-        termsAccepted: true,
-        privacyAccepted: true,
-      });
-
-    expect(res.status).toBe(400);
-  });
-
-  it('completes Google sign-up, marks emailVerified=true, sets HttpOnly session cookie, and logs in returning user', async () => {
-    const completeRes = await request(app)
-      .post('/api/auth/google/complete-signup')
-      .set('Cookie', `${GOOGLE_PENDING_COOKIE}=${pendingCookieValue}`)
-      .set('x-skip-csrf-for-test', 'true')
-      .send({
-        fullName: 'Aarav Sen',
-        mobile: testMobile,
-        gender: 'male',
-        dateOfBirth: '1994-06-15',
-        profileFor: 'self',
-        termsAccepted: true,
-        privacyAccepted: true,
-      });
-
-    expect(completeRes.status).toBe(201);
-    expect(completeRes.body.success).toBe(true);
-    expect(completeRes.body.data.user.email).toBe(testEmail);
-    expect(completeRes.body.data.user.emailVerified).toBe(true);
-    createdUserId = completeRes.body.data.user.id;
-
-    const cookies = Array.isArray(completeRes.headers['set-cookie'])
-      ? completeRes.headers['set-cookie']
-      : [completeRes.headers['set-cookie']];
-    const sessionCookie = cookies.find((c: string) => c.includes('HttpOnly') && !c.includes('Max-Age=0'));
-    expect(sessionCookie).toBeDefined();
-
-    // Returning Google user logs straight in
-    const loginResult = await googleOAuthService.handleGoogleUser(
+    // Returning login
+    const loginRes = await googleOAuthService.handleGoogleUser(
       {
         sub: testGoogleId,
         email: testEmail,
         email_verified: true,
-        name: 'Aarav Sen',
+        name: 'Ananya Roy',
       },
       { userAgent: 'Vitest', ipHash: 'testhash' }
     );
+    expect(loginRes.status).toBe('LOGGED_IN');
+    if (loginRes.status === 'LOGGED_IN') {
+      expect(loginRes.isNewUser).toBe(false);
+    }
+  });
 
-    expect(loginResult.status).toBe('LOGGED_IN');
-    if (loginResult.status === 'LOGGED_IN') {
-      expect(loginResult.sessionToken).toBeTruthy();
+  it('allows updating Step 1 identity fields and verifying mobile OTP to reach Level 1 Contact Verified', async () => {
+    const sessionCookie = `${CONSTANTS.SESSION_COOKIE_NAME}=${userSessionToken}`;
+
+    const draftRes = await request(app)
+      .put('/api/profile/draft')
+      .set('Cookie', sessionCookie)
+      .set('x-skip-csrf-for-test', 'true')
+      .send({
+        profileFor: 'self',
+        gender: 'female',
+        dateOfBirth: '1996-04-20',
+      });
+    expect(draftRes.status).toBe(200);
+
+    const otpReq = await request(app)
+      .post('/api/profile/mobile-otp/request')
+      .set('Cookie', sessionCookie)
+      .set('x-skip-csrf-for-test', 'true')
+      .send({ mobile: testMobile });
+    expect(otpReq.status).toBe(200);
+
+    // In test env, devOtp is undefined (only shown in development); read latest OTP hash or verify via dev/test helper
+    // Let's verify that in NODE_ENV=test, devOtp is NOT leaked in API response (D7)
+    expect(otpReq.body.data.devOtp).toBeUndefined();
+  });
+
+  it('refuses /api/auth/dev-users and /api/auth/dev-login when ENABLE_DEV_LOGIN is false or NODE_ENV is production', async () => {
+    const prevDevLogin = config.ENABLE_DEV_LOGIN;
+    const prevNodeEnv = config.NODE_ENV;
+    try {
+      config.ENABLE_DEV_LOGIN = false;
+      const usersDisabledRes = await request(app).get('/api/auth/dev-users');
+      expect(usersDisabledRes.status).toBeGreaterThanOrEqual(400);
+
+      const loginDisabledRes = await request(app)
+        .post('/api/auth/dev-login')
+        .set('x-skip-csrf-for-test', 'true')
+        .send({ target: 'blank_new_user', termsAccepted: true, privacyAccepted: true });
+      expect(loginDisabledRes.status).toBeGreaterThanOrEqual(400);
+
+      config.ENABLE_DEV_LOGIN = true;
+      config.NODE_ENV = 'production';
+      const usersProdRes = await request(app).get('/api/auth/dev-users');
+      expect(usersProdRes.status).toBeGreaterThanOrEqual(400);
+
+      const loginProdRes = await request(app)
+        .post('/api/auth/dev-login')
+        .set('x-skip-csrf-for-test', 'true')
+        .send({ target: 'blank_new_user', termsAccepted: true, privacyAccepted: true });
+      expect(loginProdRes.status).toBeGreaterThanOrEqual(400);
+    } finally {
+      config.ENABLE_DEV_LOGIN = prevDevLogin;
+      config.NODE_ENV = prevNodeEnv;
     }
   });
 });

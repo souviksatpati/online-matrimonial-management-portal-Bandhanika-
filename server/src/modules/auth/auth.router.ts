@@ -20,14 +20,15 @@ authRouter.post('/verify-email', otpRateLimiter, (req, res, next) => authControl
 authRouter.post('/verify-mobile', otpRateLimiter, (req, res, next) => authController.verifyMobile(req, res, next));
 
 // Login & Authentication
+authRouter.get('/config', (req, res) => authController.getAuthConfig(req, res));
 authRouter.post('/login', loginRateLimiter, (req, res, next) => authController.login(req, res, next));
 authRouter.get('/google', loginRateLimiter, (req, res) => authController.googleAuthStart(req, res));
 authRouter.get('/google/callback', loginRateLimiter, (req, res) =>
   authController.googleAuthCallback(req, res)
 );
-authRouter.get('/google/pending', (req, res, next) => authController.getGooglePending(req, res, next));
-authRouter.post('/google/complete-signup', registerRateLimiter, (req, res, next) =>
-  authController.completeGoogleSignup(req, res, next)
+authRouter.get('/dev-users', (req, res, next) => authController.getDevUsers(req, res, next));
+authRouter.post('/dev-login', loginRateLimiter, (req, res, next) =>
+  authController.devLogin(req, res, next)
 );
 authRouter.post('/login-otp/request', otpRateLimiter, (req, res, next) =>
   authController.requestMobileLoginOtp(req, res, next)

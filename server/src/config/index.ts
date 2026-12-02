@@ -108,11 +108,16 @@ const ConfigSchema = z.object({
   GRIEVANCE_OFFICER_EMAIL: z.string().default('grievance@bandhanika.com'),
   GRIEVANCE_OFFICER_PHONE: z.string().default('+91 33 1234 5678'),
 
-  // Google OAuth 2.0
+  // Google OAuth 2.0 & Dev-Only Login Helper
   GOOGLE_CLIENT_ID: z.string().optional().default(''),
   GOOGLE_CLIENT_SECRET: z.string().optional().default(''),
+  GOOGLE_REDIRECT_URI: z.string().optional().default(''),
   GOOGLE_CALLBACK_URL: z.string().default('http://localhost:5173/api/auth/google/callback'),
   CLIENT_APP_URL: z.string().default('http://localhost:5173'),
+  ENABLE_DEV_LOGIN: z.preprocess(
+    (val) => val === 'true' || val === true,
+    z.boolean().default(false)
+  ),
 });
 
 export type AppConfig = z.infer<typeof ConfigSchema>;
@@ -192,6 +197,11 @@ if (config.NODE_ENV === 'production') {
 
   if (config.PHOTO_SCANNER_PROVIDER === 'manual_stub') {
     console.error('CRITICAL: PHOTO_SCANNER_PROVIDER=manual_stub is a development stub and cannot run in production.');
+    process.exit(1);
+  }
+
+  if (config.ENABLE_DEV_LOGIN) {
+    console.error('CRITICAL: ENABLE_DEV_LOGIN=true is strictly forbidden in production.');
     process.exit(1);
   }
 }

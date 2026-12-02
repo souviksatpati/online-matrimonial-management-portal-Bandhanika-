@@ -1,0 +1,6 @@
+-- AlterTable
+ALTER TABLE "users" ALTER COLUMN "mobile" DROP NOT NULL,
+ALTER COLUMN "gender" DROP NOT NULL,
+ALTER COLUMN "date_of_birth" DROP NOT NULL,
+ALTER COLUMN "profile_for" DROP NOT NULL,
+ADD COLUMN "is_demo" BOOLEAN NOT NULL DEFAULT false;

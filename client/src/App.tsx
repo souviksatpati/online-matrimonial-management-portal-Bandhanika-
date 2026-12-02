@@ -3,13 +3,8 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-route
 import { AuthProvider } from './context/AuthContext.js';
 import { Navbar } from './components/layout/Navbar.js';
 import { ProtectedRoute } from './components/ProtectedRoute.js';
-import { RegisterPage } from './pages/auth/RegisterPage.js';
-import { GoogleSignupPage } from './pages/auth/GoogleSignupPage.js';
-import { VerifyOtpPage } from './pages/auth/VerifyOtpPage.js';
 import { LoginPage } from './pages/auth/LoginPage.js';
-import { LoginOtpPage } from './pages/auth/LoginOtpPage.js';
-import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage.js';
-import { ResetPasswordPage } from './pages/auth/ResetPasswordPage.js';
+import { DevLoginPage } from './pages/auth/DevLoginPage.js';
 import { DashboardPage } from './pages/dashboard/DashboardPage.js';
 import { AccountPage } from './pages/account/AccountPage.js';
 import { LandingPage } from './pages/home/LandingPage.js';
@@ -88,13 +83,14 @@ const AppLayout: React.FC = () => {
       <main className={`flex-1 ${isDashboard ? 'h-full overflow-hidden' : ''} pb-14 md:pb-0`}>
         <Routes>
           <Route path="/" element={<LandingPage />} />
-          <Route path="/register" element={<RegisterPage />} />
-          <Route path="/google-signup" element={<GoogleSignupPage />} />
-          <Route path="/verify-otp" element={<VerifyOtpPage />} />
+          <Route path="/register" element={<Navigate to="/login" replace />} />
           <Route path="/login" element={<LoginPage />} />
-          <Route path="/login-otp" element={<LoginOtpPage />} />
-          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-          <Route path="/reset-password" element={<ResetPasswordPage />} />
+          {import.meta.env.DEV && <Route path="/dev-login" element={<DevLoginPage />} />}
+          <Route path="/google-signup" element={<Navigate to="/login" replace />} />
+          <Route path="/verify-otp" element={<Navigate to="/login" replace />} />
+          <Route path="/login-otp" element={<Navigate to="/login" replace />} />
+          <Route path="/forgot-password" element={<Navigate to="/login" replace />} />
+          <Route path="/reset-password" element={<Navigate to="/login" replace />} />
 
           {/* Public CMS & Marketing Pages */}
           <Route path="/about" element={<AboutPage />} />

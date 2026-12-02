@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { profileService } from './profile.service.js';
-import { PublishProfileSchema } from './profile.validation.js';
+import { PublishProfileSchema, MobileOtpRequestSchema, MobileOtpVerifySchema } from './profile.validation.js';
 import { UnauthorizedError } from '../../utils/errors.js';
 
 export class ProfileController {
@@ -50,6 +50,28 @@ export class ProfileController {
       if (!req.user) throw new UnauthorizedError('Authentication required.');
       const parsed = PublishProfileSchema.parse(req.body || {});
       const data = await profileService.publishProfile(req.user.id, parsed.accuracyConfirmed);
+      res.json({ success: true, data });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async requestMobileOtp(req: Request, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) throw new UnauthorizedError('Authentication required.');
+      const { mobile } = MobileOtpRequestSchema.parse(req.body);
+      const data = await profileService.requestMobileOtp(req.user.id, mobile);
+      res.json({ success: true, data });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async verifyMobileOtp(req: Request, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) throw new UnauthorizedError('Authentication required.');
+      const { otp } = MobileOtpVerifySchema.parse(req.body);
+      const data = await profileService.verifyMobileOtp(req.user.id, otp);
       res.json({ success: true, data });
     } catch (error) {
       next(error);

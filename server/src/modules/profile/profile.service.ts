@@ -5,6 +5,8 @@ import { AppError, NotFoundError } from '../../utils/errors.js';
 import { calculateServerCompleteness } from './profile.completeness.js';
 import { photoService } from '../photos/photo.service.js';
 import { syncSearchProfile } from '../search/searchSync.service.js';
+import { otpService } from '../otp/otp.service.js';
+import { CONSTANTS } from '../../config/constants.js';
 import {
   Step1PersonalSchema,
   Step2EducationCareerSchema,
@@ -105,12 +107,16 @@ export class ProfileService {
 
     return {
       matrimonyId: user.matrimonyId,
-      profileFor: user.profileFor,
+      profileFor: user.profileFor || 'self',
       fullName: user.fullName,
-      gender: user.gender,
-      dateOfBirth: user.dateOfBirth.toISOString().split('T')[0],
+      gender: user.gender || '',
+      dateOfBirth: user.dateOfBirth ? user.dateOfBirth.toISOString().split('T')[0] : '',
       email: user.email,
-      mobile: user.mobile,
+      mobile: user.mobile || '',
+      emailVerified: user.emailVerified,
+      mobileVerified: user.mobileVerified,
+      verificationLevel: user.verificationLevel,
+      status: user.profile?.status || 'DRAFT',
 
       // Step 1: Personal
       maritalStatus: pd?.maritalStatus || 'never_married',
@@ -295,9 +301,21 @@ export class ProfileService {
     if (!user) throw new NotFoundError('Applicant account not found.');
 
     await prisma.$transaction(async (tx: typeof prisma) => {
+      // 0. Update onboarding identity fields on User if provided (Step 1)
+      if (data.profileFor !== undefined || data.gender !== undefined || data.dateOfBirth !== undefined) {
+        const userUpdate: Record<string, unknown> = {};
+        if (data.profileFor !== undefined) userUpdate.profileFor = data.profileFor;
+        if (data.gender !== undefined) userUpdate.gender = data.gender;
+        if (data.dateOfBirth) userUpdate.dateOfBirth = new Date(data.dateOfBirth);
+        if (Object.keys(userUpdate).length > 0) {
+          await tx.user.update({ where: { id: userId }, data: userUpdate });
+        }
+      }
+
       // 1. Ensure Profile row exists
       const existingProfile = await tx.profile.findUnique({ where: { userId } });
-      const familyManaged = user.profileFor !== 'self';
+      const effectiveProfileFor = data.profileFor || user.profileFor || 'self';
+      const familyManaged = effectiveProfileFor !== 'self';
       const ownerConsentStatus = familyManaged ? 'pending_owner_consent' : 'not_required';
 
       if (!existingProfile) {
@@ -305,7 +323,7 @@ export class ProfileService {
           data: {
             userId,
             status: 'DRAFT',
-            createdBy: user.profileFor,
+            createdBy: effectiveProfileFor,
             familyManaged,
             ownerConsentStatus,
             currentStep: data.currentStep ?? 1,
@@ -797,6 +815,10 @@ export class ProfileService {
     const user = await prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw new NotFoundError('Applicant account not found.');
 
+    if (!user.dateOfBirth || !user.gender || !user.profileFor) {
+      throw new AppError('Please complete Profile Created For, Gender, and Date of Birth in Step 1 before publishing.', 400);
+    }
+
     // Enforce minimum age rule (18+ always; marriage-age flag checked if enabled)
     const age = getAgeYears(user.dateOfBirth);
     if (age < 18) {
@@ -842,6 +864,85 @@ export class ProfileService {
         nextStatus === 'PENDING_APPROVAL'
           ? 'Your profile has been submitted for approval before going live.'
           : 'Your profile is now active and live.',
+    };
+  }
+
+  async requestMobileOtp(userId: string, mobile: string) {
+    const existingOwner = await prisma.user.findFirst({
+      where: {
+        mobile,
+        id: { not: userId },
+      },
+    });
+    if (existingOwner) {
+      throw new AppError('This mobile number is already registered to another account.', 409);
+    }
+
+    await prisma.user.update({
+      where: { id: userId },
+      data: { pendingMobile: mobile },
+    });
+
+    const otpResult = await otpService.createAndSendOtp({
+      userId,
+      purpose: 'mobile_verify',
+      channel: 'sms',
+      recipient: mobile,
+    });
+
+    return {
+      message: 'Verification code sent to your mobile number.',
+      devOtp: config.NODE_ENV === 'development' ? otpResult.devOtp : undefined,
+    };
+  }
+
+  async verifyMobileOtp(userId: string, otp: string) {
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new NotFoundError('Applicant account not found.');
+
+    const targetMobile = user.pendingMobile || user.mobile;
+    if (!targetMobile) {
+      throw new AppError('Please enter a mobile number and request an OTP first.', 400);
+    }
+
+    await otpService.verifyOtp(userId, 'mobile_verify', otp);
+
+    const isBothVerified = user.emailVerified;
+    const newVerificationLevel = isBothVerified
+      ? CONSTANTS.VERIFICATION_LEVELS.CONTACT_VERIFIED
+      : user.verificationLevel;
+
+    const updated = await prisma.user.update({
+      where: { id: userId },
+      data: {
+        mobile: targetMobile,
+        pendingMobile: null,
+        mobileVerified: true,
+        verificationLevel: newVerificationLevel,
+        accountStatus:
+          isBothVerified && user.accountStatus === CONSTANTS.ACCOUNT_STATUS.PENDING_VERIFICATION
+            ? CONSTANTS.ACCOUNT_STATUS.ACTIVE
+            : user.accountStatus,
+      },
+    });
+
+    if (isBothVerified) {
+      await prisma.userVerification.create({
+        data: {
+          userId,
+          level: CONSTANTS.VERIFICATION_LEVELS.CONTACT_VERIFIED,
+          method: 'otp',
+          result: 'passed',
+        },
+      });
+    }
+
+    return {
+      mobile: updated.mobile,
+      mobileVerified: true,
+      emailVerified: updated.emailVerified,
+      verificationLevel: updated.verificationLevel,
+      accountStatus: updated.accountStatus,
     };
   }
 }

@@ -39,7 +39,7 @@ export const translations: Record<SupportedLanguage, TranslationDictionary> = {
       brandName: 'Bandhanika',
       tagline: 'Where Every Heart Finds Its Connection',
       signIn: 'Sign In',
-      register: 'Register Free',
+      register: 'Sign in / Sign up',
       dashboard: 'Dashboard',
       logout: 'Sign Out',
       loading: 'Loading, please wait...',
@@ -53,10 +53,10 @@ export const translations: Record<SupportedLanguage, TranslationDictionary> = {
       safety: 'Safety Center',
     },
     landing: {
-      heroTitle: 'Find Your Life Partner with Direct Dignity',
+      heroTitle: 'A Better Way to Find Your Life Partner.',
       heroSubtitle:
-        'No third-party brokers, no hidden agents, no public phone number leaks. Connect directly with serious, verified matrimonial applicants across India under complete privacy and mutual consent.',
-      exploreBtn: 'Explore & Register Free',
+        'No middlemen. No unwanted exposure. Just genuine connections, privacy-first matchmaking, and meaningful relationships built on mutual trust.',
+      exploreBtn: 'Sign in / Sign up',
       contactVerified: 'Contact-verified profiles',
       dpdpPrinciples: 'Built with DPDP Act privacy principles',
       reportBlockBuiltIn: 'Report and block tools built in',

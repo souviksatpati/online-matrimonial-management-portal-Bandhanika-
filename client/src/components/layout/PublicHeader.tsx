@@ -2,9 +2,8 @@ import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.js';
 import { useLanguage } from '../../i18n/LanguageContext.js';
-import { BRAND } from '../../content/brand.js';
 import logoImg from '../../assets/brand/logo.png';
-import { Menu, X, Globe, Shield, KeyRound, LayoutDashboard } from 'lucide-react';
+import { Menu, X, Globe, Shield, LayoutDashboard } from 'lucide-react';
 
 export const PublicHeader: React.FC = () => {
   const { user } = useAuth();
@@ -24,10 +23,18 @@ export const PublicHeader: React.FC = () => {
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-rose-100 shadow-sm">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-18 sm:h-20 flex items-center justify-between">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-[68px] py-2 flex items-center justify-between">
         {/* Logo */}
-        <Link to="/" className="flex items-center gap-2 group focus:outline-none focus:ring-2 focus:ring-rose-500 rounded-lg p-1">
-          <img src={logoImg} alt={BRAND.name} className="h-11 sm:h-13 w-auto object-contain transition-transform duration-200 group-hover:scale-[1.02]" />
+        <Link
+          to="/"
+          className="flex items-center gap-2 group cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2 rounded-lg p-1"
+          aria-label="Bandhanika, go to home page"
+        >
+          <img
+            src={logoImg}
+            alt="Bandhanika, go to home page"
+            className="h-10 sm:h-11 w-auto object-contain transition-transform duration-200 group-hover:scale-[1.02]"
+          />
         </Link>
 
         {/* Desktop Nav Links */}
@@ -65,7 +72,7 @@ export const PublicHeader: React.FC = () => {
             </select>
           </div>
 
-          {/* User Sign In / Dashboard */}
+          {/* User Dashboard or Back to home */}
           {user ? (
             <Link
               to="/dashboard"
@@ -75,21 +82,12 @@ export const PublicHeader: React.FC = () => {
               <span>{t.common.dashboard}</span>
             </Link>
           ) : (
-            <div className="flex items-center gap-2">
-              <Link
-                to="/login"
-                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold text-slate-700 hover:text-rose-700 hover:bg-rose-50/60 rounded-xl transition"
-              >
-                <KeyRound className="w-4 h-4" />
-                <span>{t.common.signIn}</span>
-              </Link>
-              <Link
-                to="/register"
-                className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 bg-[#C81E3D] hover:bg-[#b01633] text-white text-xs sm:text-sm font-bold rounded-xl shadow-sm transition focus:outline-none focus:ring-2 focus:ring-rose-500"
-              >
-                <span>{t.common.register}</span>
-              </Link>
-            </div>
+            <Link
+              to="/"
+              className="hidden sm:inline-flex items-center px-3 py-2 text-xs sm:text-sm font-semibold text-slate-600 hover:text-rose-700 hover:bg-rose-50/60 rounded-xl transition focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+            >
+              Back to home
+            </Link>
           )}
 
           {/* Mobile Menu Hamburger */}
@@ -121,11 +119,11 @@ export const PublicHeader: React.FC = () => {
           <div className="pt-3 border-t border-slate-100 flex flex-col gap-2">
             {!user ? (
               <Link
-                to="/login"
+                to="/"
                 onClick={() => setMobileMenuOpen(false)}
                 className="w-full text-center py-2.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-700 hover:bg-slate-50 transition"
               >
-                {t.common.signIn}
+                Back to home
               </Link>
             ) : null}
             <Link

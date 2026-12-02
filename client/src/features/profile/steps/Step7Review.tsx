@@ -79,7 +79,7 @@ export const Step7Review: React.FC<Props> = ({
       const ok = await publishProfile();
       if (ok) {
         setPublished(true);
-        setPublishMessage('Profile successfully published in Phase 2 preview mode! Ready for prospective matrimonial matching.');
+        setPublishMessage('Your profile is now saved and published! You can browse matches and send interests.');
       }
     } finally {
       setPublishing(false);
@@ -99,13 +99,14 @@ export const Step7Review: React.FC<Props> = ({
           <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-900 space-y-1">
             <div className="flex items-center gap-2 font-bold text-sm">
               <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-              <span>Status: Published (Preview Only)</span>
+              <span>
+                {draft.profileStatus === 'PENDING_APPROVAL'
+                  ? 'Status: Submitted for Approval'
+                  : 'Status: Published & Active'}
+              </span>
             </div>
             <p className="text-xs text-emerald-800">
-              {publishMessage || 'Your profile is currently active in local preview mode.'}
-            </p>
-            <p className="text-[11px] text-slate-500 pt-1">
-              Note: Contact details are verified. Full identity verification will be conducted upon Phase 2 database deployment.
+              {publishMessage || 'Your profile is active and ready for matrimonial matching.'}
             </p>
           </div>
         ) : (
@@ -205,6 +206,18 @@ export const Step7Review: React.FC<Props> = ({
         )}
       </div>
 
+      {/* ─── Server / Validation Errors ────────────────────────────── */}
+      {Object.keys(errors).length > 0 && (
+        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs space-y-1">
+          <p className="font-bold">Could not publish profile yet:</p>
+          <ul className="list-disc pl-4 space-y-0.5">
+            {Object.entries(errors).map(([field, message]) => (
+              <li key={field}>{message}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {/* ─── Action Buttons ─────────────────────────────────────────── */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
         <button
@@ -220,12 +233,12 @@ export const Step7Review: React.FC<Props> = ({
           onClick={handlePublish}
           disabled={!draft.accuracyConfirmed || publishing}
           className={`w-full sm:w-auto px-8 py-3 rounded-xl font-bold text-sm text-white shadow-md transition flex items-center justify-center gap-2 ${!draft.accuracyConfirmed || publishing
-              ? 'bg-slate-300 cursor-not-allowed'
-              : 'bg-rose-600 hover:bg-rose-700 shadow-rose-900/30'
+            ? 'bg-slate-300 cursor-not-allowed'
+            : 'bg-rose-600 hover:bg-rose-700 shadow-rose-900/30'
             }`}
         >
           <Sparkles className="w-4 h-4" />
-          <span>{publishing ? 'Publishing Profile...' : 'Publish Profile (Preview Only)'}</span>
+          <span>{publishing ? 'Publishing Profile...' : 'Publish Profile'}</span>
         </button>
       </div>
     </div>

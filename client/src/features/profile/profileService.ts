@@ -333,13 +333,10 @@ export class HttpProfileService implements ProfileServiceInterface {
     if (userId === 'usr_preview_applicant') {
       return this.previewFallback.saveDraft(userId, data);
     }
-    // Exclude read-only registration fields and in-memory photo blobs (handled in Step 3)
+    // Exclude read-only/system fields and photo blobs (handled by /api/photos)
     const {
       matrimonyId: _m,
-      profileFor: _pf,
       fullName: _fn,
-      gender: _g,
-      dateOfBirth: _dob,
       email: _e,
       mobile: _mob,
       photos: _ph,
@@ -347,8 +344,13 @@ export class HttpProfileService implements ProfileServiceInterface {
       profileStatus: _ps,
       completenessPercent: _cp,
       lastSavedAt: _ls,
-      ...payload
+      ...rest
     } = data;
+
+    const payload: Record<string, unknown> = { ...rest };
+    if (!payload.profileFor) delete payload.profileFor;
+    if (!payload.gender) delete payload.gender;
+    if (!payload.dateOfBirth) delete payload.dateOfBirth;
 
     const res = await api.put('/profile/draft', payload);
     return res.data.data as ProfileDraft;

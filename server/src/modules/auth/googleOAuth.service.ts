@@ -8,14 +8,13 @@ import { generateMatrimonyId } from '../../utils/matrimonyId.js';
 import { hashSha256 } from '../../utils/crypto.js';
 import { sessionService, DeviceInfo } from '../session/session.service.js';
 import {
-  ConflictError,
+  BadRequestError,
   UnauthorizedError,
   AppError,
+  ForbiddenError,
 } from '../../utils/errors.js';
-import { GoogleCompleteSignupInput } from './auth.schema.js';
 
 export const GOOGLE_OAUTH_COOKIE = 'bandhanika_google_oauth';
-export const GOOGLE_PENDING_COOKIE = 'bandhanika_google_pending';
 
 export interface GoogleUserInfo {
   sub: string;
@@ -24,22 +23,44 @@ export interface GoogleUserInfo {
   name?: string;
 }
 
-interface SignedPendingPayload {
-  googleId: string;
-  email: string;
-  fullName: string;
+interface SignedStatePayload {
+  state: string;
+  nonce: string;
+  codeVerifier: string;
+  consentAccepted: boolean;
   exp: number;
 }
 
-interface SignedStatePayload {
-  state: string;
-  codeVerifier: string;
-  exp: number;
+interface GoogleJwk {
+  kid: string;
+  kty: string;
+  alg?: string;
+  n?: string;
+  e?: string;
+}
+
+interface IdTokenPayload {
+  iss?: string;
+  aud?: string;
+  sub?: string;
+  email?: string;
+  email_verified?: boolean;
+  name?: string;
+  nonce?: string;
+  exp?: number;
 }
 
 export class GoogleOAuthService {
+  getRedirectUri(): string {
+    return config.GOOGLE_REDIRECT_URI || config.GOOGLE_CALLBACK_URL;
+  }
+
   isConfigured(): boolean {
     return Boolean(config.GOOGLE_CLIENT_ID && config.GOOGLE_CLIENT_SECRET);
+  }
+
+  isDevLoginEnabled(): boolean {
+    return config.NODE_ENV === 'development' && config.ENABLE_DEV_LOGIN === true;
   }
 
   private signPayload(payload: object): string {
@@ -76,27 +97,34 @@ export class GoogleOAuthService {
     }
   }
 
-  createAuthorizationRequest(): { authUrl: string; stateCookieValue: string } {
+  createAuthorizationRequest(consentAccepted: boolean): { authUrl: string; stateCookieValue: string } {
     if (!this.isConfigured()) {
       throw new AppError('Google Sign-In is not configured on this server', 503, 'GOOGLE_NOT_CONFIGURED');
     }
+    if (!consentAccepted) {
+      throw new BadRequestError('You must agree to the Terms of Service and Privacy Notice before continuing.');
+    }
 
     const state = crypto.randomBytes(24).toString('hex');
+    const nonce = crypto.randomBytes(24).toString('hex');
     const codeVerifier = crypto.randomBytes(32).toString('base64url');
     const codeChallenge = crypto.createHash('sha256').update(codeVerifier).digest('base64url');
 
     const stateCookieValue = this.signPayload({
       state,
+      nonce,
       codeVerifier,
+      consentAccepted: true,
       exp: Date.now() + 10 * 60 * 1000,
     });
 
     const params = new URLSearchParams({
       client_id: config.GOOGLE_CLIENT_ID,
-      redirect_uri: config.GOOGLE_CALLBACK_URL,
+      redirect_uri: this.getRedirectUri(),
       response_type: 'code',
       scope: 'openid email profile',
       state,
+      nonce,
       code_challenge: codeChallenge,
       code_challenge_method: 'S256',
       prompt: 'select_account',
@@ -108,7 +136,81 @@ export class GoogleOAuthService {
     };
   }
 
-  async exchangeCodeForUserInfo(code: string, state: string, stateCookie?: string): Promise<GoogleUserInfo> {
+  async verifyIdToken(idToken: string, expectedNonce: string): Promise<GoogleUserInfo> {
+    const parts = idToken.split('.');
+    if (parts.length !== 3) {
+      throw new UnauthorizedError('Invalid Google ID token format');
+    }
+
+    const [headerB64, payloadB64, sigB64] = parts as [string, string, string];
+    const header = JSON.parse(Buffer.from(headerB64, 'base64url').toString('utf8')) as {
+      kid?: string;
+      alg?: string;
+    };
+
+    if (header.alg !== 'RS256' || !header.kid) {
+      throw new UnauthorizedError('Unsupported Google ID token algorithm');
+    }
+
+    const jwksRes = await fetch('https://www.googleapis.com/oauth2/v3/certs');
+    if (!jwksRes.ok) {
+      throw new UnauthorizedError('Failed to retrieve Google public keys');
+    }
+
+    const jwks = (await jwksRes.json()) as { keys?: GoogleJwk[] };
+    const matchingKey = jwks.keys?.find((k) => k.kid === header.kid);
+    if (!matchingKey) {
+      throw new UnauthorizedError('Google signing key not found');
+    }
+
+    const publicKey = crypto.createPublicKey({
+      key: matchingKey as unknown as crypto.JsonWebKey,
+      format: 'jwk',
+    });
+
+    const isValidSig = crypto.verify(
+      'RSA-SHA256',
+      Buffer.from(`${headerB64}.${payloadB64}`, 'utf8'),
+      publicKey,
+      Buffer.from(sigB64, 'base64url')
+    );
+
+    if (!isValidSig) {
+      throw new UnauthorizedError('Invalid Google ID token signature');
+    }
+
+    const claims = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8')) as IdTokenPayload;
+    const validIssuers = ['https://accounts.google.com', 'accounts.google.com'];
+
+    if (!claims.iss || !validIssuers.includes(claims.iss)) {
+      throw new UnauthorizedError('Invalid Google ID token issuer');
+    }
+    if (claims.aud !== config.GOOGLE_CLIENT_ID) {
+      throw new UnauthorizedError('Invalid Google ID token audience');
+    }
+    if (!claims.exp || claims.exp * 1000 <= Date.now()) {
+      throw new UnauthorizedError('Google ID token has expired');
+    }
+    if (claims.nonce !== expectedNonce) {
+      throw new UnauthorizedError('Google ID token nonce mismatch');
+    }
+    if (!claims.sub || !claims.email || claims.email_verified !== true) {
+      throw new UnauthorizedError('Your Google account email must be verified to continue.');
+    }
+
+    return {
+      sub: claims.sub,
+      email: claims.email,
+      email_verified: true,
+      name: claims.name,
+    };
+  }
+
+  async exchangeCodeForUserInfo(
+    code: string,
+    state: string,
+    stateCookie?: string
+  ): Promise<{ userInfo: GoogleUserInfo; consentAccepted: boolean }> {
     const saved = this.verifySignedPayload<SignedStatePayload>(stateCookie);
     if (!saved || saved.state !== state) {
       throw new UnauthorizedError('Invalid or expired Google OAuth state. Please try again.');
@@ -121,7 +223,7 @@ export class GoogleOAuthService {
         code,
         client_id: config.GOOGLE_CLIENT_ID,
         client_secret: config.GOOGLE_CLIENT_SECRET,
-        redirect_uri: config.GOOGLE_CALLBACK_URL,
+        redirect_uri: this.getRedirectUri(),
         grant_type: 'authorization_code',
         code_verifier: saved.codeVerifier,
       }),
@@ -131,28 +233,21 @@ export class GoogleOAuthService {
       throw new UnauthorizedError('Failed to verify Google authorization code');
     }
 
-    const tokenData = (await tokenRes.json()) as { access_token?: string };
-    if (!tokenData.access_token) {
-      throw new UnauthorizedError('Google did not return an access token');
+    const tokenData = (await tokenRes.json()) as { id_token?: string };
+    if (!tokenData.id_token) {
+      throw new UnauthorizedError('Google did not return an ID token');
     }
 
-    const userRes = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
-      headers: { Authorization: `Bearer ${tokenData.access_token}` },
-    });
-
-    if (!userRes.ok) {
-      throw new UnauthorizedError('Failed to fetch Google user profile');
-    }
-
-    const userInfo = (await userRes.json()) as GoogleUserInfo;
-    if (!userInfo.sub || !userInfo.email || !userInfo.email_verified) {
-      throw new UnauthorizedError('Your Google account email must be verified to continue.');
-    }
-
-    return userInfo;
+    const userInfo = await this.verifyIdToken(tokenData.id_token, saved.nonce);
+    // Tokens are never stored
+    return { userInfo, consentAccepted: saved.consentAccepted };
   }
 
-  async handleGoogleUser(userInfo: GoogleUserInfo, deviceInfo: DeviceInfo) {
+  async handleGoogleUser(
+    userInfo: GoogleUserInfo,
+    deviceInfo: DeviceInfo,
+    options?: { consentAccepted?: boolean; ipAddress?: string; userAgent?: string }
+  ) {
     const email = userInfo.email.toLowerCase();
     const matchedByGoogle = await prisma.$queryRaw<{ id: string }[]>`
       SELECT id FROM users WHERE google_id = ${userInfo.sub} LIMIT 1
@@ -161,106 +256,64 @@ export class GoogleOAuthService {
       ? await prisma.user.findUnique({ where: { id: matchedByGoogle[0].id } })
       : await prisma.user.findUnique({ where: { email } });
 
-    if (!existing) {
-      const pendingToken = this.signPayload({
-        googleId: userInfo.sub,
-        email,
-        fullName: (userInfo.name || email.split('@')[0] || 'Applicant').slice(0, 100),
-        exp: Date.now() + 15 * 60 * 1000,
-      });
-      return { status: 'NEW_USER' as const, pendingToken };
-    }
+    if (existing) {
+      if (['suspended', 'banned', 'deactivated'].includes(existing.accountStatus.toLowerCase())) {
+        return { status: 'RESTRICTED' as const };
+      }
 
-    if (['suspended', 'banned', 'deactivated'].includes(existing.accountStatus.toLowerCase())) {
-      return { status: 'RESTRICTED' as const };
-    }
+      await prisma.$executeRaw`
+        UPDATE users SET google_id = COALESCE(google_id, ${userInfo.sub}) WHERE id = ${existing.id}
+      `;
 
-    // Link google_id & mark emailVerified if not yet linked
-    await prisma.$executeRaw`
-      UPDATE users SET google_id = COALESCE(google_id, ${userInfo.sub}) WHERE id = ${existing.id}
-    `;
+      if (!existing.emailVerified) {
+        const shouldActivate =
+          existing.mobileVerified &&
+          existing.accountStatus === CONSTANTS.ACCOUNT_STATUS.PENDING_VERIFICATION;
+        const newLevel =
+          existing.mobileVerified &&
+          existing.verificationLevel < CONSTANTS.VERIFICATION_LEVELS.CONTACT_VERIFIED
+            ? CONSTANTS.VERIFICATION_LEVELS.CONTACT_VERIFIED
+            : existing.verificationLevel;
 
-    if (!existing.emailVerified) {
-      const shouldActivate =
-        existing.mobileVerified && existing.accountStatus === CONSTANTS.ACCOUNT_STATUS.PENDING_VERIFICATION;
-      const newLevel =
-        existing.mobileVerified && existing.verificationLevel < CONSTANTS.VERIFICATION_LEVELS.CONTACT_VERIFIED
-          ? CONSTANTS.VERIFICATION_LEVELS.CONTACT_VERIFIED
-          : existing.verificationLevel;
+        await prisma.user.update({
+          where: { id: existing.id },
+          data: {
+            emailVerified: true,
+            verificationLevel: newLevel,
+            accountStatus: shouldActivate ? CONSTANTS.ACCOUNT_STATUS.ACTIVE : existing.accountStatus,
+          },
+        });
+      }
 
       await prisma.user.update({
         where: { id: existing.id },
+        data: { lastLoginAt: new Date() },
+      });
+
+      const session = await sessionService.createSession(existing.id, deviceInfo);
+
+      await prisma.accountActivity.create({
         data: {
-          emailVerified: true,
-          verificationLevel: newLevel,
-          accountStatus: shouldActivate ? CONSTANTS.ACCOUNT_STATUS.ACTIVE : existing.accountStatus,
+          userId: existing.id,
+          eventType: 'google_login_success',
+          ipHash: deviceInfo.ipHash,
+          deviceInfo: { userAgent: deviceInfo.userAgent },
         },
       });
+
+      return {
+        status: 'LOGGED_IN' as const,
+        isNewUser: false,
+        sessionToken: session.sessionToken,
+        expiresAt: session.expiresAt,
+      };
     }
 
-    await prisma.user.update({
-      where: { id: existing.id },
-      data: { lastLoginAt: new Date() },
-    });
-
-    const session = await sessionService.createSession(existing.id, deviceInfo);
-
-    await prisma.accountActivity.create({
-      data: {
-        userId: existing.id,
-        eventType: 'google_login_success',
-        ipHash: deviceInfo.ipHash,
-        deviceInfo: { userAgent: deviceInfo.userAgent },
-      },
-    });
-
-    return {
-      status: 'LOGGED_IN' as const,
-      sessionToken: session.sessionToken,
-      expiresAt: session.expiresAt,
-    };
-  }
-
-  getPendingSignup(pendingCookie?: string): { email: string; fullName: string } {
-    const parsed = this.verifySignedPayload<SignedPendingPayload>(pendingCookie);
-    if (!parsed) {
-      throw new UnauthorizedError('Your Google sign-up session has expired. Please click Continue with Google again.');
-    }
-    return { email: parsed.email, fullName: parsed.fullName };
-  }
-
-  async completeGoogleSignup(
-    pendingCookie: string | undefined,
-    input: GoogleCompleteSignupInput,
-    deviceInfo: DeviceInfo,
-    ipAddress?: string,
-    userAgent?: string
-  ) {
-    const pending = this.verifySignedPayload<SignedPendingPayload>(pendingCookie);
-    if (!pending) {
-      throw new UnauthorizedError('Your Google sign-up session has expired. Please click Continue with Google again.');
+    // New user creation requires recorded consent
+    if (!options?.consentAccepted) {
+      throw new BadRequestError('Consent to Terms of Service and Privacy Notice is required to create an account.');
     }
 
-    const email = pending.email.toLowerCase();
-    const existingGoogle = await prisma.$queryRaw<{ id: string }[]>`
-      SELECT id FROM users WHERE google_id = ${pending.googleId} LIMIT 1
-    `;
-    const existing = existingGoogle[0]
-      ? await prisma.user.findUnique({ where: { id: existingGoogle[0].id } })
-      : await prisma.user.findFirst({
-          where: {
-            OR: [{ email }, { mobile: input.mobile }],
-          },
-        });
-
-    if (existing) {
-      if (existing.mobile === input.mobile) {
-        throw new ConflictError('An account with this mobile number already exists.');
-      }
-      throw new ConflictError('An account with this email or Google account already exists. Please sign in.');
-    }
-
-    // Generate strong unguessable password hash for OAuth-created account
     const randomSecret = crypto.randomBytes(32).toString('hex') + 'A1!';
     const passwordHash = await hashPassword(randomSecret);
 
@@ -271,49 +324,42 @@ export class GoogleOAuthService {
       collision = await prisma.user.findUnique({ where: { matrimonyId } });
     }
 
-    const ipHash = ipAddress ? hashSha256(ipAddress) : undefined;
-    const userAgentHash = userAgent ? hashSha256(userAgent) : undefined;
+    const ipHash = options.ipAddress ? hashSha256(options.ipAddress) : deviceInfo.ipHash;
+    const userAgentHash = options.userAgent ? hashSha256(options.userAgent) : undefined;
+    const displayName = (userInfo.name || email.split('@')[0] || 'Applicant').slice(0, 100);
 
-    const user = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-      const created = await tx.user.create({
-        data: {
-          matrimonyId,
-          fullName: input.fullName,
-          email,
-          mobile: input.mobile,
-          passwordHash,
-          gender: input.gender,
-          dateOfBirth: new Date(input.dateOfBirth),
-          profileFor: input.profileFor,
-          accountStatus: CONSTANTS.ACCOUNT_STATUS.PENDING_VERIFICATION,
-          verificationLevel: CONSTANTS.VERIFICATION_LEVELS.REGISTERED,
-          emailVerified: true,
-          mobileVerified: false,
-          lastLoginAt: new Date(),
-        },
-      });
-
+    const created = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      const userId = crypto.randomUUID();
+      const now = new Date();
       await tx.$executeRaw`
-        UPDATE users SET google_id = ${pending.googleId} WHERE id = ${created.id}
+        INSERT INTO users (
+          id, matrimony_id, full_name, email, google_id, password_hash,
+          account_status, verification_level, email_verified, mobile_verified,
+          last_login_at, created_at, updated_at
+        ) VALUES (
+          ${userId}, ${matrimonyId}, ${displayName}, ${email}, ${userInfo.sub}, ${passwordHash},
+          ${CONSTANTS.ACCOUNT_STATUS.PENDING_VERIFICATION}, ${CONSTANTS.VERIFICATION_LEVELS.REGISTERED},
+          true, false, ${now}, ${now}, ${now}
+        )
       `;
 
       await tx.userConsent.createMany({
         data: [
           {
-            userId: created.id,
+            userId,
             consentType: 'terms',
             version: config.TERMS_VERSION,
             accepted: true,
-            acceptedAt: new Date(),
+            acceptedAt: now,
             ipHash,
             userAgentHash,
           },
           {
-            userId: created.id,
+            userId,
             consentType: 'privacy',
             version: config.PRIVACY_VERSION,
             accepted: true,
-            acceptedAt: new Date(),
+            acceptedAt: now,
             ipHash,
             userAgentHash,
           },
@@ -322,31 +368,115 @@ export class GoogleOAuthService {
 
       await tx.accountActivity.create({
         data: {
-          userId: created.id,
+          userId,
           eventType: 'google_register_completed',
           ipHash,
-          deviceInfo: userAgent ? { userAgent } : undefined,
+          deviceInfo: options.userAgent ? { userAgent: options.userAgent } : undefined,
         },
       });
 
-      return created;
+      return { id: userId };
+    });
+
+    const session = await sessionService.createSession(created.id, deviceInfo);
+
+    return {
+      status: 'LOGGED_IN' as const,
+      isNewUser: true,
+      sessionToken: session.sessionToken,
+      expiresAt: session.expiresAt,
+    };
+  }
+
+  // ─── Development-Only Login Helper ──────────────────────────────────────────
+
+  async listDevUsers() {
+    if (!this.isDevLoginEnabled()) {
+      throw new ForbiddenError('Development login is disabled.');
+    }
+
+    const demoUsers = await prisma.$queryRaw<
+      Array<{ id: string; full_name: string; email: string; gender: string | null; matrimony_id: string }>
+    >`
+      SELECT id, full_name, email, gender, matrimony_id
+      FROM users
+      WHERE is_demo = true
+      ORDER BY gender ASC, full_name ASC
+    `;
+
+    return [
+      ...demoUsers.map((u: { id: string; full_name: string; email: string; gender: string | null; matrimony_id: string }) => ({
+        id: u.id,
+        fullName: u.full_name,
+        email: u.email,
+        gender: u.gender,
+        matrimonyId: u.matrimony_id,
+        isNew: false,
+      })),
+      {
+        id: 'blank_new_user',
+        fullName: 'Blank New User (Test First-Time Onboarding)',
+        email: 'new-dev-user@example.com',
+        gender: null,
+        matrimonyId: 'NEW',
+        isNew: true,
+      },
+    ];
+  }
+
+  async devLogin(
+    target: string,
+    consentAccepted: boolean,
+    deviceInfo: DeviceInfo,
+    ipAddress?: string,
+    userAgent?: string
+  ) {
+    if (!this.isDevLoginEnabled()) {
+      throw new ForbiddenError('Development login is disabled.');
+    }
+    if (!consentAccepted) {
+      throw new BadRequestError('Please tick both consent checkboxes before signing in.');
+    }
+
+    if (target === 'blank_new_user') {
+      const uniqueSuffix = `${Date.now().toString().slice(-6)}${crypto.randomBytes(2).toString('hex')}`;
+      const result = await this.handleGoogleUser(
+        {
+          sub: `dev_blank_${uniqueSuffix}`,
+          email: `dev_new_${uniqueSuffix}@example.com`,
+          email_verified: true,
+          name: 'New Dev Applicant',
+        },
+        deviceInfo,
+        { consentAccepted: true, ipAddress, userAgent }
+      );
+      if (result.status !== 'LOGGED_IN') {
+        throw new ForbiddenError('Account restricted');
+      }
+      return result;
+    }
+
+    const demoUsers = await prisma.$queryRaw<{ id: string }[]>`
+      SELECT id FROM users WHERE id = ${target} AND is_demo = true LIMIT 1
+    `;
+    if (!demoUsers[0]) {
+      throw new UnauthorizedError('Selected demo user was not found.');
+    }
+
+    const user = await prisma.user.findUnique({ where: { id: demoUsers[0].id } });
+    if (!user) throw new UnauthorizedError('Demo user not found.');
+
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { lastLoginAt: new Date() },
     });
 
     const session = await sessionService.createSession(user.id, deviceInfo);
-
     return {
+      status: 'LOGGED_IN' as const,
+      isNewUser: false,
       sessionToken: session.sessionToken,
       expiresAt: session.expiresAt,
-      user: {
-        id: user.id,
-        matrimonyId: user.matrimonyId,
-        fullName: user.fullName,
-        email: user.email,
-        accountStatus: user.accountStatus,
-        verificationLevel: user.verificationLevel,
-        emailVerified: user.emailVerified,
-        mobileVerified: user.mobileVerified,
-      },
     };
   }
 }

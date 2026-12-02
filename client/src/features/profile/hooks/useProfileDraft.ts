@@ -258,8 +258,16 @@ export function useProfileDraft() {
     const isValid = validateStep(7);
     if (!isValid) return false;
 
+    if (autosaveTimerRef.current) {
+      clearTimeout(autosaveTimerRef.current);
+      autosaveTimerRef.current = null;
+    }
+
     setSaving(true);
+    setErrors({});
     try {
+      await profileService.saveDraft(userId, draft);
+      setLastSaved(new Date());
       const res = await profileService.publish(userId);
       setDraft((prev) => ({
         ...prev,
@@ -273,7 +281,7 @@ export function useProfileDraft() {
     } finally {
       setSaving(false);
     }
-  }, [userId, validateStep, applyServerErrors]);
+  }, [userId, draft, validateStep, applyServerErrors]);
 
   // 9. Photos Management (connected to Step 3 backend API)
   const addPhoto = useCallback(

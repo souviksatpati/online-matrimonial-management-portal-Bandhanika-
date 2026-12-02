@@ -56,8 +56,8 @@ export const Step1Personal: React.FC<Props> = ({ draft, updateField, errors }) =
 
   return (
     <div className="space-y-6">
-      {/* Locked Registration Facts */}
-      <LockedRegistrationFields draft={draft} />
+      {/* Identity & Contact Verification */}
+      <LockedRegistrationFields draft={draft} updateField={updateField} />
 
       <div className="border-t border-slate-200/80 pt-5">
         <h3 className="text-base font-bold text-slate-900 mb-1">Personal & Marital Details</h3>

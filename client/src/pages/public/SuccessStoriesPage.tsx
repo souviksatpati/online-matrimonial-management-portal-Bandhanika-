@@ -97,10 +97,10 @@ export const SuccessStoriesPage: React.FC = () => {
             </p>
             <div className="pt-2">
               <Link
-                to="/register"
+                to="/login"
                 className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#C81E3D] hover:bg-[#b01633] text-white text-sm font-bold rounded-xl transition shadow"
               >
-                Find Your Match
+                Sign in / Sign up
               </Link>
             </div>
           </div>

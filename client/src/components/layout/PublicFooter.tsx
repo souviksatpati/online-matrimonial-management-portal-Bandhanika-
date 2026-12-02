@@ -14,8 +14,12 @@ export const PublicFooter: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-8 lg:gap-12">
           {/* Brand Info */}
           <div className="lg:col-span-2 space-y-4">
-            <Link to="/" className="inline-block bg-white rounded-xl p-2 shadow-sm">
-              <img src={logoImg} alt={BRAND.name} className="h-10 w-auto object-contain" />
+            <Link
+              to="/"
+              className="inline-block bg-white rounded-xl p-2 shadow-sm cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2"
+              aria-label="Bandhanika, go to home page"
+            >
+              <img src={logoImg} alt="Bandhanika, go to home page" className="h-10 w-auto object-contain" />
             </Link>
             <p className="text-sm text-slate-400 font-serif italic">{BRAND.tagline}</p>
             <p className="text-xs text-slate-400 leading-relaxed max-w-sm">

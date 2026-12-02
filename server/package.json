@@ -15,7 +15,10 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:studio": "prisma studio",
     "seed:dev": "tsx src/scripts/seedDevProfiles.ts",
-    "seed:admin": "tsx src/scripts/seedAdmin.ts"
+    "seed:admin": "tsx src/scripts/seedAdmin.ts",
+    "db:clean": "tsx src/scripts/dbClean.ts",
+    "db:seed-demo": "tsx src/scripts/seedDemoProfiles.ts",
+    "db:clean-demo": "tsx src/scripts/cleanDemoProfiles.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.4.1",
