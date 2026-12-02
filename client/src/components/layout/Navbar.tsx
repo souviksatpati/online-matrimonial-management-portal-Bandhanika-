@@ -1,17 +1,19 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.js';
-import { User, Shield, LogOut, UserPlus, Pencil, Bell, ShieldCheck, UsersRound, Lock, SlidersHorizontal, Ban, HelpCircle, CreditCard } from 'lucide-react';
+import { User, Shield, LogOut, UserPlus, Pencil, Bell, ShieldCheck, UsersRound, Lock, SlidersHorizontal, Ban, HelpCircle, CreditCard, Menu } from 'lucide-react';
 import logoImg from '../../assets/brand/logo.png';
+import { MobileMenu } from './MobileMenu.js';
 import { profileService } from '../../features/profile/profileService.js';
 import { interactionService } from '../../services/interactionService.js';
 
 export const Navbar: React.FC = () => {
-  const { user, logout } = useAuth();
+  const { user, requestSignOut } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [profileStatus, setProfileStatus] = useState<string>('not_started');
   const [completenessPercent, setCompletenessPercent] = useState<number>(0);
   const [unreadCount, setUnreadCount] = useState<number>(0);
@@ -77,13 +79,10 @@ export const Navbar: React.FC = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const handleLogout = async () => {
+  const handleLogout = () => {
     setMenuOpen(false);
-    if (user) {
-      await profileService.clearDraft(user.id);
-    }
-    await logout();
-    navigate('/login');
+    setMobileMenuOpen(false);
+    requestSignOut();
   };
 
   const handleHeaderDetailsClick = () => {
@@ -114,7 +113,7 @@ export const Navbar: React.FC = () => {
   const isEditing = isPublishedState;
 
   return (
-    <header className="bg-[#FFFDF9] border-b border-amber-100/90 sticky top-0 z-40">
+    <header className={`bg-[#FFFDF9] border-b border-amber-100/90 sticky top-0 ${mobileMenuOpen ? 'z-50' : 'z-40'}`}>
       <div
         className={`max-w-7xl mx-auto px-4 sm:px-6 ${user ? 'h-14' : 'min-h-[64px] py-2'
           } flex items-center justify-between gap-2`}
@@ -122,7 +121,7 @@ export const Navbar: React.FC = () => {
         {/* Bandhanika Brand Logo */}
         <Link
           to="/"
-          className="inline-flex items-center py-1 px-1 group shrink-0 cursor-pointer rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2"
+          className="inline-flex items-center min-h-[44px] min-w-[44px] py-1 px-1 group shrink-0 cursor-pointer rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2"
           aria-label="Bandhanika, go to home page"
         >
           <img
@@ -192,7 +191,7 @@ export const Navbar: React.FC = () => {
               <Link
                 to="/notifications"
                 aria-label="Notifications"
-                className={`relative inline-flex items-center justify-center w-10 h-10 rounded-xl border transition ${location.pathname === '/notifications'
+                className={`relative inline-flex items-center justify-center min-w-[44px] min-h-[44px] w-11 h-11 rounded-xl border transition ${location.pathname === '/notifications'
                   ? 'bg-rose-50 border-rose-200 text-[#C81E3D]'
                   : 'bg-white border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                   }`}
@@ -204,12 +203,12 @@ export const Navbar: React.FC = () => {
                   </span>
                 )}
               </Link>
-              {/* Primary Action Button: "Enter Your Details" (min 44px, solid crimson, dynamic label) */}
+              {/* Primary Action Button on tablet/desktop (on phones it stays on the page, not in hamburger) */}
               <button
                 type="button"
                 id="header-enter-details-btn"
                 onClick={handleHeaderDetailsClick}
-                className="inline-flex items-center gap-2 min-h-[44px] px-4 sm:px-5 py-2.5 bg-[#C81E3D] hover:bg-[#b01633] active:bg-[#991129] text-white text-xs sm:text-sm font-bold rounded-xl shadow-sm transition focus:outline-none focus:ring-4 focus:ring-rose-500/40"
+                className="hidden md:inline-flex items-center gap-2 min-h-[44px] px-4 sm:px-5 py-2.5 bg-[#C81E3D] hover:bg-[#b01633] active:bg-[#991129] text-white text-xs sm:text-sm font-bold rounded-xl shadow-sm transition focus:outline-none focus:ring-4 focus:ring-rose-500/40"
               >
                 {isEditing ? (
                   <Pencil className="w-4 h-4 text-white shrink-0" />
@@ -219,8 +218,20 @@ export const Navbar: React.FC = () => {
                 <span className="truncate max-w-[200px] sm:max-w-none">{getButtonLabel()}</span>
               </button>
 
-              {/* Round Account Icon Menu (Strictly shows NO name, ID, or email) */}
-              <div className="relative" ref={menuRef}>
+              {/* Mobile Hamburger Menu Button */}
+              <button
+                type="button"
+                id="mobile-menu-trigger"
+                onClick={() => setMobileMenuOpen(true)}
+                aria-label="Open navigation menu"
+                aria-expanded={mobileMenuOpen}
+                className="md:hidden min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition"
+              >
+                <Menu className="w-5 h-5" />
+              </button>
+
+              {/* Round Account Icon Menu (Desktop/Tablet) */}
+              <div className="relative hidden md:block" ref={menuRef}>
                 <button
                   type="button"
                   id="account-menu-trigger"
@@ -348,7 +359,7 @@ export const Navbar: React.FC = () => {
             <div className="flex items-center gap-2">
               <Link
                 to="/"
-                className="px-3 py-1.5 text-xs sm:text-sm font-semibold text-slate-600 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+                className="inline-flex items-center min-h-[44px] px-3 py-1.5 text-sm font-semibold text-slate-600 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
               >
                 Back to home
               </Link>
@@ -356,6 +367,13 @@ export const Navbar: React.FC = () => {
           )}
         </nav>
       </div>
+
+      <MobileMenu
+        open={mobileMenuOpen}
+        onClose={() => setMobileMenuOpen(false)}
+        onSignOut={handleLogout}
+        unreadCount={unreadCount}
+      />
     </header>
   );
 };

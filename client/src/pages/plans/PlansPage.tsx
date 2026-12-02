@@ -214,7 +214,7 @@ export const PlansPage: React.FC = () => {
                 key={plan.id}
                 className={`relative rounded-3xl p-6 flex flex-col justify-between transition border ${
                   isPopular
-                    ? 'bg-white border-[#C81E3D] shadow-xl ring-2 ring-[#C81E3D]'
+                    ? 'order-first lg:order-none bg-white border-[#C81E3D] shadow-xl ring-2 ring-[#C81E3D]'
                     : 'bg-white border-gray-200 hover:border-gray-300 shadow-sm'
                 }`}
               >

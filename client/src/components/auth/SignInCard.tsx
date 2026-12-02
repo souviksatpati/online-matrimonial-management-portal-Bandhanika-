@@ -44,15 +44,15 @@ export const SignInCard: React.FC<SignInCardProps> = ({ compact = false }) => {
     <div className={compact ? 'space-y-3' : 'space-y-4'}>
       {error && <Alert type="error" message={error} />}
 
-      <div className={compact ? 'space-y-2' : 'space-y-2.5'}>
-        <label className="flex items-start gap-2.5 cursor-pointer text-left">
+      <div className={compact ? 'space-y-2.5' : 'space-y-3'}>
+        <label className="flex items-start gap-3 cursor-pointer text-left min-h-[44px] py-1.5 rounded-lg hover:bg-slate-50/70">
           <input
             type="checkbox"
             checked={termsAccepted}
             onChange={(e) => setTermsAccepted(e.target.checked)}
-            className="mt-0.5 rounded text-rose-600 focus:ring-rose-500 h-4 w-4 shrink-0"
+            className="mt-0.5 rounded text-rose-600 focus:ring-rose-500 h-5 w-5 shrink-0"
           />
-          <span className="text-xs text-slate-700 leading-snug">
+          <span className="text-sm sm:text-xs text-slate-700 leading-snug">
             I agree to the{' '}
             <Link to="/terms" className="font-semibold text-rose-700 underline hover:text-rose-800">
               Terms of Service
@@ -61,14 +61,14 @@ export const SignInCard: React.FC<SignInCardProps> = ({ compact = false }) => {
           </span>
         </label>
 
-        <label className="flex items-start gap-2.5 cursor-pointer text-left">
+        <label className="flex items-start gap-3 cursor-pointer text-left min-h-[44px] py-1.5 rounded-lg hover:bg-slate-50/70">
           <input
             type="checkbox"
             checked={privacyAccepted}
             onChange={(e) => setPrivacyAccepted(e.target.checked)}
-            className="mt-0.5 rounded text-rose-600 focus:ring-rose-500 h-4 w-4 shrink-0"
+            className="mt-0.5 rounded text-rose-600 focus:ring-rose-500 h-5 w-5 shrink-0"
           />
-          <span className="text-xs text-slate-700 leading-snug">
+          <span className="text-sm sm:text-xs text-slate-700 leading-snug">
             I acknowledge the{' '}
             <Link to="/privacy" className="font-semibold text-rose-700 underline hover:text-rose-800">
               Privacy Notice
@@ -83,7 +83,7 @@ export const SignInCard: React.FC<SignInCardProps> = ({ compact = false }) => {
         type="button"
         disabled={!canProceed}
         onClick={handleGoogleContinue}
-        className="w-full py-2.5 px-4 border border-[#747775] bg-white hover:bg-[#f8f9fa] text-[#1f1f1f] font-medium rounded-lg text-sm flex items-center justify-center gap-3 shadow-xs transition focus:outline-none focus:ring-2 focus:ring-rose-500 disabled:opacity-45 disabled:cursor-not-allowed"
+        className="w-full min-h-[48px] py-3 px-4 border border-[#747775] bg-white hover:bg-[#f8f9fa] text-[#1f1f1f] font-medium rounded-lg text-sm flex items-center justify-center gap-3 shadow-xs transition focus:outline-none focus:ring-2 focus:ring-rose-500 disabled:opacity-45 disabled:cursor-not-allowed"
       >
         <svg className="w-[18px] h-[18px] shrink-0" viewBox="0 0 24 24" aria-hidden="true">
           <path

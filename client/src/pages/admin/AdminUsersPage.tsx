@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { adminService } from '../../services/adminService.js';
+import { ResponsiveTable } from '../../components/ui/ResponsiveTable.js';
 
 export const AdminUsersPage: React.FC = () => {
   const [users, setUsers] = useState<any[]>([]);
@@ -141,86 +142,131 @@ export const AdminUsersPage: React.FC = () => {
             <p className="text-sm">No accounts found matching your query.</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-850/80 text-slate-400 uppercase tracking-wider border-b border-slate-800">
-                <tr>
-                  <th className="py-3 px-4">Applicant</th>
-                  <th className="py-3 px-4">Matrimony ID</th>
-                  <th className="py-3 px-4">Contact</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4">Verification</th>
-                  <th className="py-3 px-4 text-right">Moderation Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800">
-                {users.map((u) => (
-                  <tr key={u.id} className="hover:bg-slate-850/50 transition-colors">
-                    <td className="py-3.5 px-4 font-semibold text-slate-200">{u.fullName}</td>
-                    <td className="py-3.5 px-4 font-mono text-slate-400">{u.matrimonyId}</td>
-                    <td className="py-3.5 px-4 text-slate-300">
-                      <div>{u.email}</div>
-                      <div className="text-[11px] text-slate-500">{u.mobile}</div>
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <span
-                        className={`px-2 py-0.5 rounded text-[11px] font-semibold uppercase ${
-                          u.accountStatus === 'active'
-                            ? 'bg-emerald-950 text-emerald-300 border border-emerald-800'
-                            : u.accountStatus === 'suspended'
-                            ? 'bg-amber-950 text-amber-300 border border-amber-800'
-                            : u.accountStatus === 'banned'
-                            ? 'bg-rose-950 text-rose-300 border border-rose-800'
-                            : 'bg-slate-800 text-slate-300'
-                        }`}
-                      >
-                        {u.accountStatus}
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-4 text-slate-300">Level {u.verificationLevel}</td>
-                    <td className="py-3.5 px-4 text-right space-x-1.5">
+          <ResponsiveTable
+            data={users}
+            keyExtractor={(u) => u.id}
+            emptyMessage="No accounts found matching your query."
+            columns={[
+              {
+                key: 'applicant',
+                header: 'Applicant',
+                render: (u) => <span className="font-semibold text-slate-200">{u.fullName}</span>,
+              },
+              {
+                key: 'matrimonyId',
+                header: 'Matrimony ID',
+                render: (u) => <span className="font-mono text-slate-400">{u.matrimonyId}</span>,
+              },
+              {
+                key: 'contact',
+                header: 'Contact',
+                render: (u) => (
+                  <div className="text-slate-300">
+                    <div className="break-all">{u.email}</div>
+                    <div className="text-[11px] text-slate-500">{u.mobile}</div>
+                  </div>
+                ),
+              },
+              {
+                key: 'status',
+                header: 'Status',
+                render: (u) => (
+                  <span
+                    className={`px-2 py-0.5 rounded text-[11px] font-semibold uppercase ${
+                      u.accountStatus === 'active'
+                        ? 'bg-emerald-950 text-emerald-300 border border-emerald-800'
+                        : u.accountStatus === 'suspended'
+                        ? 'bg-amber-950 text-amber-300 border border-amber-800'
+                        : u.accountStatus === 'banned'
+                        ? 'bg-rose-950 text-rose-300 border border-rose-800'
+                        : 'bg-slate-800 text-slate-300'
+                    }`}
+                  >
+                    {u.accountStatus}
+                  </span>
+                ),
+              },
+              {
+                key: 'verification',
+                header: 'Verification',
+                render: (u) => <span className="text-slate-300">Level {u.verificationLevel}</span>,
+              },
+              {
+                key: 'actions',
+                header: 'Moderation Actions',
+                hideOnMobile: true,
+                render: (u) => (
+                  <div className="flex justify-end gap-1.5">
+                    <button
+                      onClick={() => openActionModal(u, 'hide')}
+                      className="min-h-[36px] px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded font-medium border border-slate-700"
+                    >
+                      Hide
+                    </button>
+                    {u.accountStatus === 'suspended' ? (
                       <button
-                        onClick={() => openActionModal(u, 'hide')}
-                        className="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded font-medium border border-slate-700"
-                        title="Hide profile from discovery"
+                        onClick={() => openActionModal(u, 'restore')}
+                        className="min-h-[36px] px-2.5 py-1 bg-emerald-800 hover:bg-emerald-700 text-emerald-100 rounded font-medium"
                       >
-                        Hide
+                        Restore
                       </button>
-                      {u.accountStatus === 'suspended' ? (
-                        <button
-                          onClick={() => openActionModal(u, 'restore')}
-                          className="px-2 py-1 bg-emerald-800 hover:bg-emerald-700 text-emerald-100 rounded font-medium"
-                        >
-                          Restore
-                        </button>
-                      ) : (
-                        <button
-                          onClick={() => openActionModal(u, 'suspend')}
-                          className="px-2 py-1 bg-amber-800 hover:bg-amber-700 text-amber-100 rounded font-medium"
-                        >
-                          Suspend
-                        </button>
-                      )}
+                    ) : (
                       <button
-                        onClick={() => openActionModal(u, 'ban')}
-                        className="px-2 py-1 bg-rose-900 hover:bg-rose-800 text-rose-100 rounded font-medium"
-                        title="Permanent ban (requires two reviewers)"
+                        onClick={() => openActionModal(u, 'suspend')}
+                        className="min-h-[36px] px-2.5 py-1 bg-amber-800 hover:bg-amber-700 text-amber-100 rounded font-medium"
                       >
-                        Ban
+                        Suspend
                       </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    )}
+                    <button
+                      onClick={() => openActionModal(u, 'ban')}
+                      className="min-h-[36px] px-2.5 py-1 bg-rose-900 hover:bg-rose-800 text-rose-100 rounded font-medium"
+                    >
+                      Ban
+                    </button>
+                  </div>
+                ),
+              },
+            ]}
+            renderMobileActions={(u) => (
+              <>
+                <button
+                  onClick={() => openActionModal(u, 'hide')}
+                  className="min-h-[44px] px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-semibold border border-slate-700"
+                >
+                  Hide
+                </button>
+                {u.accountStatus === 'suspended' ? (
+                  <button
+                    onClick={() => openActionModal(u, 'restore')}
+                    className="min-h-[44px] px-3 py-1.5 bg-emerald-800 text-emerald-100 rounded-lg text-xs font-semibold"
+                  >
+                    Restore
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => openActionModal(u, 'suspend')}
+                    className="min-h-[44px] px-3 py-1.5 bg-amber-800 text-amber-100 rounded-lg text-xs font-semibold"
+                  >
+                    Suspend
+                  </button>
+                )}
+                <button
+                  onClick={() => openActionModal(u, 'ban')}
+                  className="min-h-[44px] px-3 py-1.5 bg-rose-900 text-rose-100 rounded-lg text-xs font-semibold"
+                >
+                  Ban
+                </button>
+              </>
+            )}
+          />
         )}
       </div>
 
       {/* Moderation Action Dialog */}
       {actionModalOpen && selectedUser && (
         <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-700 rounded-xl max-w-md w-full p-6 space-y-4">
+          <div className="bg-slate-900 border border-slate-700 rounded-xl max-w-md w-full max-h-[90dvh] overflow-y-auto p-5 sm:p-6 space-y-4">
             <h3 className="text-base font-bold text-white capitalize">
               {actionType === 'ban' ? 'Permanent Account Ban (§10.3)' : `${actionType} User Account`}
             </h3>

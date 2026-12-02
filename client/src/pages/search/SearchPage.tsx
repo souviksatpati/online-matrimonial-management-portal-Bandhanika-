@@ -1,7 +1,8 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { discoveryService, SearchCard, SearchFilters } from '../../services/discoveryService.js';
 import { ProfileCard } from '../../components/discovery/ProfileCard.js';
-import { Search, SlidersHorizontal, RotateCcw, BookmarkPlus, Trash2 } from 'lucide-react';
+import { Search, SlidersHorizontal, RotateCcw, BookmarkPlus, Trash2, X } from 'lucide-react';
+import { Sheet } from '../../components/ui/Sheet.js';
 
 const DEFAULT_FILTERS: SearchFilters = {
   gender: 'any',
@@ -33,6 +34,7 @@ export const SearchPage: React.FC = () => {
   const [shortlistedIds, setShortlistedIds] = useState<Set<string>>(new Set());
   const [savedSearches, setSavedSearches] = useState<Array<{ id: string; name: string; filters: SearchFilters }>>([]);
   const [saveName, setSaveName] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const runSearch = useCallback(async (activeFilters: SearchFilters) => {
     setLoading(true);
@@ -103,8 +105,34 @@ export const SearchPage: React.FC = () => {
     }
   };
 
+  const activeChips: Array<{ key: string; label: string; clear: () => void }> = [];
+  if (filters.gender && filters.gender !== 'any') {
+    activeChips.push({ key: 'gender', label: `Looking for: ${filters.gender}`, clear: () => setFilters((f) => ({ ...f, gender: 'any', page: 1 })) });
+  }
+  if (filters.maritalStatus) {
+    activeChips.push({ key: 'maritalStatus', label: `Status: ${filters.maritalStatus.replace('_', ' ')}`, clear: () => setFilters((f) => ({ ...f, maritalStatus: '', page: 1 })) });
+  }
+  if (filters.religion) {
+    activeChips.push({ key: 'religion', label: `Religion: ${filters.religion}`, clear: () => setFilters((f) => ({ ...f, religion: '', page: 1 })) });
+  }
+  if (filters.motherTongue) {
+    activeChips.push({ key: 'motherTongue', label: `Language: ${filters.motherTongue}`, clear: () => setFilters((f) => ({ ...f, motherTongue: '', page: 1 })) });
+  }
+  if (filters.city) {
+    activeChips.push({ key: 'city', label: `City: ${filters.city}`, clear: () => setFilters((f) => ({ ...f, city: '', page: 1 })) });
+  }
+  if (filters.diet) {
+    activeChips.push({ key: 'diet', label: `Diet: ${filters.diet}`, clear: () => setFilters((f) => ({ ...f, diet: '', page: 1 })) });
+  }
+  if (filters.verifiedOnly) {
+    activeChips.push({ key: 'verifiedOnly', label: 'Verified only', clear: () => setFilters((f) => ({ ...f, verifiedOnly: false, page: 1 })) });
+  }
+  if (filters.withPhoto) {
+    activeChips.push({ key: 'withPhoto', label: 'With photo', clear: () => setFilters((f) => ({ ...f, withPhoto: false, page: 1 })) });
+  }
+
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
       {/* Header + Matrimony ID Lookup */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
@@ -117,26 +145,52 @@ export const SearchPage: React.FC = () => {
           </p>
         </div>
 
-        <form onSubmit={handleLookupById} className="flex items-center gap-2">
+        <form onSubmit={handleLookupById} className="flex items-center gap-2 w-full md:w-auto">
           <input
             type="text"
             value={matrimonyLookup}
             onChange={(e) => setMatrimonyLookup(e.target.value)}
             placeholder="Exact Matrimony ID (e.g. MTRSEED002)"
-            className="px-3.5 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white w-64 focus:ring-2 focus:ring-rose-500"
+            className="px-3.5 py-2 min-h-[44px] rounded-xl border border-slate-300 text-xs sm:text-sm bg-white flex-1 md:w-64 min-w-0 focus:ring-2 focus:ring-rose-500"
           />
           <button
             type="submit"
-            className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold"
+            className="min-h-[44px] px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold shrink-0"
           >
             Lookup
           </button>
         </form>
       </div>
 
+      {/* Mobile Filter Trigger */}
+      <div className="lg:hidden flex items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => setFiltersOpen(true)}
+          className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-white border border-slate-300 text-sm font-bold text-slate-800 shadow-xs"
+        >
+          <SlidersHorizontal className="w-4 h-4 text-[#C81E3D]" />
+          <span>Advanced Filters</span>
+          {activeChips.length > 0 && (
+            <span className="px-2 py-0.5 rounded-full bg-rose-100 text-[#C81E3D] text-xs font-extrabold">
+              {activeChips.length}
+            </span>
+          )}
+        </button>
+        {activeChips.length > 0 && (
+          <button
+            type="button"
+            onClick={handleReset}
+            className="min-h-[44px] px-3 text-xs font-bold text-rose-700"
+          >
+            Reset all
+          </button>
+        )}
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 items-start">
-        {/* Filters Sidebar */}
-        <aside className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 shadow-xs">
+        {/* Desktop Filters Sidebar */}
+        <aside className="hidden lg:block bg-white rounded-2xl border border-slate-200 p-5 space-y-4 shadow-xs">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
               <SlidersHorizontal className="w-4 h-4 text-rose-600" />
@@ -349,7 +403,22 @@ export const SearchPage: React.FC = () => {
         </aside>
 
         {/* Results Grid */}
-        <div className="lg:col-span-3 space-y-4">
+        <div className="lg:col-span-3 space-y-4 min-w-0">
+          {activeChips.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              {activeChips.map((chip) => (
+                <button
+                  key={chip.key}
+                  type="button"
+                  onClick={chip.clear}
+                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1 rounded-full bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-800 hover:bg-rose-100"
+                >
+                  <span className="capitalize">{chip.label}</span>
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              ))}
+            </div>
+          )}
           <div className="flex items-center justify-between text-xs font-semibold text-slate-600">
             <span>Showing {items.length} of {total} active profiles</span>
           </div>
@@ -387,7 +456,7 @@ export const SearchPage: React.FC = () => {
                     type="button"
                     disabled={(filters.page || 1) <= 1}
                     onClick={() => setFilters((f) => ({ ...f, page: (f.page || 1) - 1 }))}
-                    className="px-4 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold disabled:opacity-40"
+                    className="min-h-[44px] px-5 py-2 rounded-xl border border-slate-300 bg-white text-sm font-bold disabled:opacity-40"
                   >
                     Previous
                   </button>
@@ -396,7 +465,7 @@ export const SearchPage: React.FC = () => {
                     type="button"
                     disabled={(filters.page || 1) * (filters.limit || 12) >= total}
                     onClick={() => setFilters((f) => ({ ...f, page: (f.page || 1) + 1 }))}
-                    className="px-4 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold disabled:opacity-40"
+                    className="min-h-[44px] px-5 py-2 rounded-xl border border-slate-300 bg-white text-sm font-bold disabled:opacity-40"
                   >
                     Next
                   </button>
@@ -406,6 +475,162 @@ export const SearchPage: React.FC = () => {
           )}
         </div>
       </div>
+
+      {/* Mobile Full-Screen Filters Sheet */}
+      <Sheet
+        open={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        title="Advanced Filters"
+        footer={
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                handleReset();
+                setFiltersOpen(false);
+              }}
+              className="min-h-[44px] px-4 py-2 rounded-xl border border-slate-300 text-sm font-bold text-slate-700 flex-1"
+            >
+              Reset
+            </button>
+            <button
+              type="button"
+              onClick={() => setFiltersOpen(false)}
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-[#C81E3D] text-white text-sm font-bold flex-1"
+            >
+              Apply ({total})
+            </button>
+          </div>
+        }
+      >
+        <div className="space-y-4 text-sm">
+          <div>
+            <label className="font-bold text-slate-700 block mb-1">Looking For</label>
+            <select
+              value={filters.gender || 'any'}
+              onChange={(e) => setFilters((f) => ({ ...f, gender: e.target.value, page: 1 }))}
+              className="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 py-2 bg-white"
+            >
+              <option value="any">Preference Default / Any</option>
+              <option value="female">Female</option>
+              <option value="male">Male</option>
+            </select>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">Age Min</label>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={18}
+                max={80}
+                value={filters.ageMin ?? ''}
+                onChange={(e) => setFilters((f) => ({ ...f, ageMin: e.target.value, page: 1 }))}
+                className="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 py-2"
+              />
+            </div>
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">Age Max</label>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={18}
+                max={80}
+                value={filters.ageMax ?? ''}
+                onChange={(e) => setFilters((f) => ({ ...f, ageMax: e.target.value, page: 1 }))}
+                className="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 py-2"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="font-bold text-slate-700 block mb-1">Marital Status</label>
+            <select
+              value={filters.maritalStatus || ''}
+              onChange={(e) => setFilters((f) => ({ ...f, maritalStatus: e.target.value, page: 1 }))}
+              className="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 py-2 bg-white"
+            >
+              <option value="">Any</option>
+              <option value="never_married">Never Married</option>
+              <option value="divorced">Divorced</option>
+              <option value="widowed">Widowed</option>
+            </select>
+          </div>
+          <div>
+            <label className="font-bold text-slate-700 block mb-1">Religion</label>
+            <select
+              value={filters.religion || ''}
+              onChange={(e) => setFilters((f) => ({ ...f, religion: e.target.value, page: 1 }))}
+              className="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 py-2 bg-white"
+            >
+              <option value="">Any</option>
+              <option value="hindu">Hindu</option>
+              <option value="muslim">Muslim</option>
+              <option value="christian">Christian</option>
+              <option value="sikh">Sikh</option>
+              <option value="jain">Jain</option>
+              <option value="buddhist">Buddhist</option>
+            </select>
+          </div>
+          <div>
+            <label className="font-bold text-slate-700 block mb-1">Mother Tongue</label>
+            <select
+              value={filters.motherTongue || ''}
+              onChange={(e) => setFilters((f) => ({ ...f, motherTongue: e.target.value, page: 1 }))}
+              className="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 py-2 bg-white"
+            >
+              <option value="">Any</option>
+              <option value="Bengali">Bengali</option>
+              <option value="Hindi">Hindi</option>
+              <option value="English">English</option>
+              <option value="Marathi">Marathi</option>
+              <option value="Tamil">Tamil</option>
+              <option value="Telugu">Telugu</option>
+              <option value="Gujarati">Gujarati</option>
+            </select>
+          </div>
+          <div>
+            <label className="font-bold text-slate-700 block mb-1">City</label>
+            <input
+              type="text"
+              placeholder="City (e.g. Salt Lake)"
+              value={filters.city || ''}
+              onChange={(e) => setFilters((f) => ({ ...f, city: e.target.value, page: 1 }))}
+              className="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 py-2"
+            />
+          </div>
+          <div>
+            <label className="font-bold text-slate-700 block mb-1">Diet</label>
+            <select
+              value={filters.diet || ''}
+              onChange={(e) => setFilters((f) => ({ ...f, diet: e.target.value, page: 1 }))}
+              className="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 py-2 bg-white"
+            >
+              <option value="">Any</option>
+              <option value="vegetarian">Vegetarian</option>
+              <option value="non_vegetarian">Non-Vegetarian</option>
+              <option value="eggetarian">Eggetarian</option>
+            </select>
+          </div>
+          <label className="flex items-center gap-3 min-h-[44px] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={!!filters.verifiedOnly}
+              onChange={(e) => setFilters((f) => ({ ...f, verifiedOnly: e.target.checked, page: 1 }))}
+              className="w-5 h-5 rounded text-rose-600"
+            />
+            <span className="font-semibold text-slate-700">Verified Profiles Only</span>
+          </label>
+          <label className="flex items-center gap-3 min-h-[44px] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={!!filters.withPhoto}
+              onChange={(e) => setFilters((f) => ({ ...f, withPhoto: e.target.checked, page: 1 }))}
+              className="w-5 h-5 rounded text-rose-600"
+            />
+            <span className="font-semibold text-slate-700">With Approved Photo</span>
+          </label>
+        </div>
+      </Sheet>
     </div>
   );
 };

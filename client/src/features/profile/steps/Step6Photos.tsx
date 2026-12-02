@@ -235,8 +235,8 @@ export const Step6Photos: React.FC<Props> = ({
             <label
               htmlFor="photo-upload-input"
               className={`inline-block px-5 py-2.5 rounded-xl text-xs font-bold transition shadow-sm ${!draft.photosConsent || draft.photos.length >= 6 || processing
-                  ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
-                  : 'bg-rose-600 hover:bg-rose-700 text-white cursor-pointer'
+                ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                : 'bg-rose-600 hover:bg-rose-700 text-white cursor-pointer'
                 }`}
             >
               {processing ? 'Stripping EXIF & Processing...' : 'Select Photos to Upload'}
@@ -279,7 +279,7 @@ export const Step6Photos: React.FC<Props> = ({
           <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
             Uploaded Photos ({draft.photos.length} of 6)
           </h4>
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4">
             {draft.photos.map((photo, index) => (
               <div
                 key={photo.id}
@@ -298,10 +298,10 @@ export const Step6Photos: React.FC<Props> = ({
                   {photo.status && (
                     <span
                       className={`absolute bottom-10 left-2 px-2 py-0.5 rounded text-[10px] font-bold shadow-sm ${photo.status === 'approved'
-                          ? 'bg-emerald-600/90 text-white'
-                          : photo.status === 'pending_scan'
-                            ? 'bg-amber-600/90 text-white'
-                            : 'bg-rose-700/90 text-white'
+                        ? 'bg-emerald-600/90 text-white'
+                        : photo.status === 'pending_scan'
+                          ? 'bg-amber-600/90 text-white'
+                          : 'bg-rose-700/90 text-white'
                         }`}
                     >
                       {photo.status === 'pending_scan' ? 'Pending Manual Review' : photo.status}

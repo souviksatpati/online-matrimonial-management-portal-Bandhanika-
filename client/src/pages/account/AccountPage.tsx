@@ -13,11 +13,12 @@ import {
   Clock,
   ArrowLeft,
   User,
+  LogOut,
 } from 'lucide-react';
 import { Alert } from '../../components/ui/Alert.js';
 
 export const AccountPage: React.FC = () => {
-  const { user } = useAuth();
+  const { user, requestSignOut } = useAuth();
   const [sessions, setSessions] = useState<SessionInfo[]>([]);
   const [loadingSessions, setLoadingSessions] = useState(false);
   const [sessionMsg, setSessionMsg] = useState<string | null>(null);
@@ -79,16 +80,35 @@ export const AccountPage: React.FC = () => {
       </div>
 
       {/* Account Header */}
-      <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
-        <div className="flex items-center gap-3">
-          <div className="w-12 h-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center font-bold text-lg">
-            <User className="w-6 h-6" />
+      <div className="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center font-bold text-lg shrink-0">
+              <User className="w-6 h-6" />
+            </div>
+            <div>
+              <h1 className="text-xl font-bold text-slate-900">Account &amp; Security</h1>
+              <p className="text-xs text-slate-500">
+                Manage your verified credentials, security sessions, and account protection.
+              </p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-xl font-bold text-slate-900">Account &amp; Security</h1>
-            <p className="text-xs text-slate-500">
-              Manage your verified credentials, security sessions, and account protection.
-            </p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={requestSignOut}
+              className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-[#C81E3D] hover:bg-[#b01633] text-white text-xs sm:text-sm font-bold transition"
+            >
+              <LogOut className="w-4 h-4" />
+              <span>Sign out</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleRevokeAll}
+              className="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs sm:text-sm font-semibold transition"
+            >
+              Sign out of all other devices
+            </button>
           </div>
         </div>
       </div>

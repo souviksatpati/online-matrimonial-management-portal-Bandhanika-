@@ -1,11 +1,21 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.js';
 import { useProfileDraft } from '../../features/profile/hooks/useProfileDraft.js';
 import { ProfileWizard } from '../../features/profile/components/ProfileWizard.js';
-import { UserPlus, Pencil, Heart } from 'lucide-react';
+import {
+  UserPlus,
+  Pencil,
+  Heart,
+  Users,
+  Search,
+  Bookmark,
+  MessageCircle,
+  Sparkles,
+} from 'lucide-react';
 import secBannerPng from '../../assets/sec.png';
 import secBannerWebp from '../../assets/sec.webp';
+import secMobileBannerWebp from '../../assets/sec-mobile-banner.webp';
 
 export const DashboardPage: React.FC = () => {
   const { user } = useAuth();
@@ -84,10 +94,104 @@ export const DashboardPage: React.FC = () => {
             ? 'Profile confirmed'
             : 'Draft saved';
 
+  const quickTiles = [
+    { label: 'Matches', to: '/matches', icon: Sparkles },
+    { label: 'Search', to: '/search', icon: Search },
+    { label: 'Shortlist', to: '/shortlist', icon: Bookmark },
+    { label: 'Interests', to: '/interests', icon: Heart },
+    { label: 'Connections', to: '/connections', icon: Users },
+    { label: 'Messages', to: '/connections', icon: MessageCircle },
+  ];
+
   return (
-    <div className="relative w-full h-[calc(100svh-56px)] overflow-hidden bg-[#5f0c1d]">
-      {/* ─── Full-Bleed Background Image: sec.png (top-left Bandhanika wordmark uncovered) ─── */}
-      <picture>
+    <div className="relative w-full h-[calc(100dvh-56px)] h-[calc(100svh-56px)] overflow-y-auto md:overflow-hidden bg-[#FFFDF9] md:bg-[#5f0c1d]">
+      {/* ═══ MOBILE (< md): CROPPED BANNER + IVORY SHEET + 2-COL QUICK LINKS ═══ */}
+      <div className="md:hidden pb-24">
+        <div className="w-full aspect-[908/768] overflow-hidden bg-[#5f0c1d]">
+          <img
+            src={secMobileBannerWebp}
+            alt="Bandhanika — Marriage is not about age, it's about finding the Right person"
+            fetchPriority="high"
+            width={908}
+            height={768}
+            className="w-full h-full object-cover object-left select-none pointer-events-none"
+          />
+        </div>
+
+        <div className="-mt-4 relative z-10 rounded-t-3xl bg-[#FFFDF9] px-4 pt-5 pb-6 shadow-xl border-t border-amber-200/70 space-y-5 text-left">
+          <div
+            id="mobile-details-panel"
+            className="bg-white rounded-2xl border border-amber-200/80 p-4 shadow-sm space-y-3.5"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 flex items-center justify-center shrink-0">
+                <Heart className="w-5 h-5 fill-rose-100 text-rose-700" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-base font-extrabold text-slate-900 tracking-tight leading-tight">
+                  {isPublishedState ? 'Your profile is complete' : 'Complete your profile'}
+                </h2>
+                <p className="text-xs text-slate-700 mt-0.5 font-medium">
+                  Your contact details stay private by default.
+                </p>
+              </div>
+            </div>
+
+            {(draft.completenessPercent > 0 || isPublishedState) && (
+              <div>
+                <div className="flex items-center justify-between text-xs mb-1.5 font-bold">
+                  <span className="text-slate-700">{statusLabel}</span>
+                  <span className="text-rose-700 font-extrabold">
+                    {draft.completenessPercent}% complete
+                  </span>
+                </div>
+                <div className="w-full h-2.5 rounded-full bg-slate-200 overflow-hidden">
+                  <div
+                    className="h-full bg-rose-700 rounded-full transition-all duration-300"
+                    style={{ width: `${draft.completenessPercent}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            <button
+              type="button"
+              id="mobile-compact-card-expand-btn"
+              onClick={() => setIsExpanded(true)}
+              className="w-full min-h-[48px] px-5 py-2.5 bg-[#C81E3D] hover:bg-[#b01633] active:bg-[#991129] text-white text-sm font-bold rounded-xl shadow-md transition flex items-center justify-center gap-2 focus:outline-none focus:ring-4 focus:ring-rose-500/40"
+            >
+              {isPublishedState ? <Pencil className="w-4 h-4" /> : <UserPlus className="w-4 h-4" />}
+              <span>{buttonLabel}</span>
+            </button>
+          </div>
+
+          <div className="space-y-2.5">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 px-1">
+              Explore &amp; Connect
+            </h3>
+            <div className="grid grid-cols-2 gap-2.5">
+              {quickTiles.map((tile) => {
+                const Icon = tile.icon;
+                return (
+                  <Link
+                    key={tile.label}
+                    to={tile.to}
+                    className="min-h-[56px] px-3.5 py-3 rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:border-rose-300 hover:bg-rose-50/40 flex items-center gap-3 text-slate-800 font-bold text-sm transition"
+                  >
+                    <span className="w-9 h-9 rounded-xl bg-rose-50 text-[#C81E3D] flex items-center justify-center shrink-0">
+                      <Icon className="w-4 h-4" />
+                    </span>
+                    <span className="truncate">{tile.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ═══ DESKTOP & TABLET (md+): FULL-BLEED BACKGROUND + RIGHT-SIDE CARD (Unchanged) ═══ */}
+      <picture className="hidden md:block">
         <source srcSet={secBannerWebp} type="image/webp" />
         <img
           src={secBannerPng}
@@ -99,14 +203,13 @@ export const DashboardPage: React.FC = () => {
         />
       </picture>
 
-      {/* ─── Compact Details Card on the RIGHT (Over Empty Peach Area) ─── */}
       {!isExpanded ? (
         <div
           id="details-panel"
           ref={cardRef}
           role="region"
           aria-label="Profile Details"
-          className="fixed right-4 sm:right-6 lg:right-10 top-1/2 -translate-y-1/2 z-20 w-[calc(100vw-32px)] sm:w-[410px] md:w-[430px] bg-[#FFFDF9]/96 backdrop-blur-md border border-amber-200/80 rounded-2xl shadow-2xl shadow-rose-950/20 overflow-hidden text-slate-900"
+          className="hidden md:block fixed right-6 lg:right-10 top-1/2 -translate-y-1/2 z-20 w-[410px] lg:w-[430px] bg-[#FFFDF9]/96 backdrop-blur-md border border-amber-200/80 rounded-2xl shadow-2xl shadow-rose-950/20 overflow-hidden text-slate-900"
         >
           <div className="p-5 sm:p-6 space-y-4 text-left">
             <div className="flex items-center gap-3">
@@ -153,7 +256,7 @@ export const DashboardPage: React.FC = () => {
           </div>
         </div>
       ) : (
-        /* ─── Right-Side Drawer (Full Height Under Header, min(640px, 92vw)) ─── */
+        /* ─── Full-Screen Sheet on Phones, Side Drawer on Tablet/Desktop ─── */
         <div
           id="details-panel"
           ref={cardRef}
@@ -161,7 +264,8 @@ export const DashboardPage: React.FC = () => {
           role="dialog"
           aria-modal="true"
           aria-label="Profile Details Wizard"
-          className="fixed right-0 top-14 bottom-0 z-30 w-[min(640px,92vw)] bg-[#FFFDF9] border-l border-amber-200 shadow-2xl flex flex-col overflow-hidden text-slate-900"
+          className="fixed inset-0 md:inset-y-0 md:right-0 md:left-auto md:top-14 z-50 md:z-30 w-full md:w-[min(640px,90vw)] bg-[#FFFDF9] md:border-l border-amber-200 shadow-2xl flex flex-col overflow-hidden text-slate-900"
+          style={{ height: '100dvh' }}
         >
           <ProfileWizard
             initialStep={targetStep}

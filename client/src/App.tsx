@@ -49,7 +49,7 @@ import { GrievancePage } from './pages/public/GrievancePage.js';
 
 import { PublicHeader } from './components/layout/PublicHeader.js';
 import { PublicFooter } from './components/layout/PublicFooter.js';
-import { MobileBottomNav } from './components/layout/MobileBottomNav.js';
+import { BottomNav } from './components/layout/BottomNav.js';
 import { LanguageProvider } from './i18n/LanguageContext.js';
 
 const AppLayout: React.FC = () => {
@@ -71,8 +71,8 @@ const AppLayout: React.FC = () => {
 
   return (
     <div
-      className={`min-h-screen flex flex-col ${isAdmin ? 'bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-900'
-        } ${isDashboard ? 'h-[100svh] overflow-hidden' : ''}`}
+      className={`min-h-screen-safe flex flex-col overflow-x-clip ${isAdmin ? 'bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-900'
+        } ${isDashboard ? 'h-[100dvh] h-[100svh] overflow-hidden' : ''}`}
     >
       {isMarketingPage ? (
         <PublicHeader />
@@ -80,7 +80,7 @@ const AppLayout: React.FC = () => {
         !isLanding && !isAdmin && <Navbar />
       )}
 
-      <main className={`flex-1 ${isDashboard ? 'h-full overflow-hidden' : ''} pb-14 md:pb-0`}>
+      <main className={`flex-1 min-w-0 ${isDashboard ? 'h-full overflow-hidden' : ''} ${!isLanding && !isAdmin && !isMarketingPage ? 'pb-20 md:pb-0' : ''}`}>
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/register" element={<Navigate to="/login" replace />} />
@@ -267,7 +267,7 @@ const AppLayout: React.FC = () => {
       {isMarketingPage && <PublicFooter />}
 
       {/* Mobile Bottom Navigation for logged-in applicants */}
-      <MobileBottomNav />
+      <BottomNav />
     </div>
   );
 };

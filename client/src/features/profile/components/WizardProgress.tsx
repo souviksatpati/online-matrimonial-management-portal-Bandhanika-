@@ -62,8 +62,41 @@ export const WizardProgress: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* Step Numbers & Titles: Responsive Step Tracker */}
-      <nav aria-label="Profile Wizard Steps" className="overflow-x-auto pb-1">
+      {/* Mobile Compact Step Bar */}
+      <div className="sm:hidden space-y-1.5">
+        <div className="flex items-center justify-between text-xs font-bold text-slate-800">
+          <span>
+            Step {currentStep} of {WIZARD_STEPS.length} ·{' '}
+            <span className="text-[#C81E3D]">
+              {WIZARD_STEPS.find((s) => s.number === currentStep)?.title}
+            </span>
+          </span>
+        </div>
+        <div className="grid grid-cols-7 gap-1">
+          {WIZARD_STEPS.map((step) => {
+            const isCurrent = step.number === currentStep;
+            const isCompleted = completedSteps.includes(step.number) || step.number < currentStep;
+            return (
+              <button
+                key={step.number}
+                type="button"
+                onClick={() => onSelectStep(step.number)}
+                aria-label={`Step ${step.number}: ${step.title}`}
+                className="py-2 flex items-center"
+              >
+                <span
+                  className={`h-2 w-full rounded-full transition-colors ${
+                    isCurrent ? 'bg-[#C81E3D]' : isCompleted ? 'bg-emerald-600' : 'bg-slate-200'
+                  }`}
+                />
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Step Numbers & Titles: Tablet & Desktop Step Tracker */}
+      <nav aria-label="Profile Wizard Steps" className="hidden sm:block overflow-x-auto pb-1">
         <ol className="flex items-center min-w-max sm:min-w-0 justify-between gap-1 sm:gap-2">
           {WIZARD_STEPS.map((step) => {
             const isCurrent = step.number === currentStep;

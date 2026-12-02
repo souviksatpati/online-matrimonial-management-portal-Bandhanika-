@@ -46,9 +46,25 @@ export const ProfileWizard: React.FC<Props> = ({ initialStep, onMinimise }) => {
 
   if (loading) {
     return (
-      <div className="py-12 text-center text-slate-500 text-sm">
-        <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-rose-600 mb-3" />
-        <p>Loading your profile details...</p>
+      <div className="flex flex-col h-full">
+        {onMinimise && (
+          <div className="p-3.5 pt-safe flex justify-end border-b border-amber-100/80">
+            <button
+              type="button"
+              id="card-minimise-btn"
+              onClick={onMinimise}
+              className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg"
+              aria-label="Minimise profile details card"
+            >
+              <Minus className="w-4 h-4" />
+              <span>Minimise</span>
+            </button>
+          </div>
+        )}
+        <div className="py-12 text-center text-slate-500 text-sm">
+          <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-rose-600 mb-3" />
+          <p>Loading your profile details...</p>
+        </div>
       </div>
     );
   }
@@ -56,13 +72,13 @@ export const ProfileWizard: React.FC<Props> = ({ initialStep, onMinimise }) => {
   return (
     <div className="flex flex-col h-full overflow-hidden text-left">
       {/* ─── Sticky Header ───────────────────────────────────────────── */}
-      <div className="shrink-0 p-4 sm:p-5 border-b border-amber-100/80 bg-[#FFFDF9]/95">
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-2">
+      <div className="shrink-0 p-3.5 sm:p-5 pt-safe border-b border-amber-100/80 bg-[#FFFDF9]/95">
+        <div className="flex items-center justify-between mb-2.5 sm:mb-3">
+          <div className="flex items-center gap-2 min-w-0">
             <div className="w-8 h-8 rounded-xl bg-rose-50 text-rose-600 border border-rose-100 flex items-center justify-center shrink-0 shadow-xs">
               <Heart className="w-4 h-4 fill-rose-100 text-rose-600" />
             </div>
-            <h2 className="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight">
+            <h2 className="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight truncate">
               Complete your profile
             </h2>
           </div>
@@ -71,11 +87,11 @@ export const ProfileWizard: React.FC<Props> = ({ initialStep, onMinimise }) => {
               type="button"
               id="card-minimise-btn"
               onClick={onMinimise}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 active:bg-slate-200 rounded-lg transition"
+              className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 active:bg-slate-200 rounded-lg transition shrink-0"
               aria-label="Minimise profile details card"
             >
-              <Minus className="w-3.5 h-3.5" />
-              <span>Minimise</span>
+              <Minus className="w-4 h-4" />
+              <span className="hidden sm:inline">Minimise</span>
             </button>
           )}
         </div>
@@ -90,7 +106,15 @@ export const ProfileWizard: React.FC<Props> = ({ initialStep, onMinimise }) => {
       </div>
 
       {/* ─── Scrollable Active Step Form ─────────────────────────────── */}
-      <div className="flex-1 overflow-y-auto p-4 sm:p-6 focus:outline-none">
+      <div
+        className="flex-1 overflow-y-auto p-4 sm:p-6 focus:outline-none min-w-0"
+        onFocusCapture={(e) => {
+          const target = e.target as HTMLElement | null;
+          if (target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName)) {
+            setTimeout(() => target.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }), 150);
+          }
+        }}
+      >
         {draft.currentStep === 1 && (
           <Step1Personal draft={draft} updateField={updateField} errors={errors} />
         )}
@@ -132,7 +156,7 @@ export const ProfileWizard: React.FC<Props> = ({ initialStep, onMinimise }) => {
       </div>
 
       {/* ─── Sticky Footer Controls ──────────────────────────────────── */}
-      <div className="shrink-0 border-t border-amber-100/80 bg-[#FFFDF9]/95 p-3.5 sm:p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+      <div className="shrink-0 border-t border-amber-100/80 bg-[#FFFDF9]/95 p-3 sm:p-4 pb-safe flex flex-col sm:flex-row items-center justify-between gap-2.5 sm:gap-3">
         {/* Autosave Status Indicator */}
         <div className="flex items-center gap-2 text-xs text-slate-500 order-2 sm:order-1">
           {saving ? (
@@ -147,12 +171,12 @@ export const ProfileWizard: React.FC<Props> = ({ initialStep, onMinimise }) => {
         </div>
 
         {/* Navigation Buttons */}
-        <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end order-1 sm:order-2">
+        <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end order-1 sm:order-2">
           {draft.currentStep > 1 && (
             <button
               type="button"
               onClick={prevStep}
-              className="px-3.5 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 transition flex items-center gap-1.5"
+              className="min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 transition flex items-center justify-center gap-1.5"
             >
               <ArrowLeft className="w-4 h-4" />
               <span>Back</span>
@@ -163,7 +187,7 @@ export const ProfileWizard: React.FC<Props> = ({ initialStep, onMinimise }) => {
             type="button"
             onClick={saveNow}
             disabled={saving}
-            className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs sm:text-sm font-semibold text-slate-700 transition flex items-center gap-1.5"
+            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs sm:text-sm font-semibold text-slate-700 transition flex items-center justify-center gap-1.5"
           >
             <Save className="w-4 h-4" />
             <span>Save Draft</span>
@@ -173,7 +197,7 @@ export const ProfileWizard: React.FC<Props> = ({ initialStep, onMinimise }) => {
             <button
               type="button"
               onClick={nextStep}
-              className="px-5 py-2 rounded-xl bg-[#C81E3D] hover:bg-[#b01633] text-xs sm:text-sm font-bold text-white shadow-md shadow-rose-900/20 transition flex items-center gap-1.5"
+              className="min-h-[44px] flex-1 sm:flex-none px-5 py-2 rounded-xl bg-[#C81E3D] hover:bg-[#b01633] text-xs sm:text-sm font-bold text-white shadow-md shadow-rose-900/20 transition flex items-center justify-center gap-1.5"
             >
               <span>Next Step</span>
               <ArrowRight className="w-4 h-4" />

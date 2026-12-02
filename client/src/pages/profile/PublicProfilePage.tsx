@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { discoveryService } from '../../services/discoveryService.js';
 import { interactionService } from '../../services/interactionService.js';
-import { ArrowLeft, Bookmark, MapPin, Briefcase, GraduationCap, ShieldCheck, Users, User, Heart } from 'lucide-react';
+import { ArrowLeft, Bookmark, MapPin, Briefcase, GraduationCap, ShieldCheck, Users, User, Heart, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useSeoMeta } from '../../utils/useSeoMeta.js';
 
 export const PublicProfilePage: React.FC = () => {
@@ -20,6 +20,8 @@ export const PublicProfilePage: React.FC = () => {
   const [sendingInterest, setSendingInterest] = useState(false);
   const [interestSent, setInterestSent] = useState(false);
   const [interestFeedback, setInterestFeedback] = useState<string | null>(null);
+  const [activePhotoIdx, setActivePhotoIdx] = useState(0);
+  const [touchStartX, setTouchStartX] = useState<number | null>(null);
 
   useEffect(() => {
     if (!matrimonyId) return;
@@ -84,28 +86,76 @@ export const PublicProfilePage: React.FC = () => {
     );
   }
 
-  const mainPhoto = profile.photos?.find((p: any) => p.isMain) || profile.photos?.[0];
+  const photos = Array.isArray(profile.photos) ? profile.photos : [];
+  const mainPhoto = photos[activePhotoIdx] || photos.find((p: any) => p.isMain) || photos[0];
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-6">
-      <Link to="/search" className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900">
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 pb-24 md:pb-8 space-y-6">
+      <Link to="/search" className="inline-flex items-center min-h-[44px] gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900">
         <ArrowLeft className="w-4 h-4" /> Back to Search
       </Link>
 
       <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="grid grid-cols-1 md:grid-cols-3">
-          {/* Left Photo Column */}
-          <div className="bg-gradient-to-br from-rose-50 to-amber-50 p-6 flex flex-col items-center justify-center border-b md:border-b-0 md:border-r border-slate-200">
+          {/* Left Photo Carousel Column */}
+          <div
+            className="bg-gradient-to-br from-rose-50 to-amber-50 p-6 flex flex-col items-center justify-center border-b md:border-b-0 md:border-r border-slate-200 relative"
+            onTouchStart={(e) => setTouchStartX(e.touches[0]?.clientX ?? null)}
+            onTouchEnd={(e) => {
+              if (touchStartX === null || photos.length <= 1) return;
+              const endX = e.changedTouches[0]?.clientX ?? touchStartX;
+              const diff = touchStartX - endX;
+              if (diff > 40) setActivePhotoIdx((i) => (i + 1) % photos.length);
+              if (diff < -40) setActivePhotoIdx((i) => (i - 1 + photos.length) % photos.length);
+              setTouchStartX(null);
+            }}
+          >
             {mainPhoto ? (
-              <img
-                src={mainPhoto.url}
-                alt={profile.fullName}
-                className="w-56 h-56 rounded-2xl object-cover shadow-md"
-              />
+              <div className="relative">
+                <img
+                  src={mainPhoto.url}
+                  alt={profile.fullName}
+                  className="w-56 h-56 rounded-2xl object-cover shadow-md"
+                />
+                {photos.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      aria-label="Previous photo"
+                      onClick={() => setActivePhotoIdx((i) => (i - 1 + photos.length) % photos.length)}
+                      className="absolute left-1 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full bg-white/85 text-slate-800 shadow"
+                    >
+                      <ChevronLeft className="w-5 h-5" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Next photo"
+                      onClick={() => setActivePhotoIdx((i) => (i + 1) % photos.length)}
+                      className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full bg-white/85 text-slate-800 shadow"
+                    >
+                      <ChevronRight className="w-5 h-5" />
+                    </button>
+                  </>
+                )}
+              </div>
             ) : (
               <div className="w-56 h-56 rounded-2xl bg-white/80 flex flex-col items-center justify-center text-rose-300 border border-rose-100">
                 <User className="w-20 h-20" />
                 <span className="text-xs text-slate-400 mt-1">Photo hidden or not uploaded</span>
+              </div>
+            )}
+
+            {photos.length > 1 && (
+              <div className="flex items-center gap-1.5 mt-3">
+                {photos.map((_: any, idx: number) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    aria-label={`View photo ${idx + 1}`}
+                    onClick={() => setActivePhotoIdx(idx)}
+                    className={`h-2 rounded-full transition-all ${idx === activePhotoIdx ? 'w-5 bg-[#C81E3D]' : 'w-2 bg-rose-200'}`}
+                  />
+                ))}
               </div>
             )}
 
@@ -142,8 +192,8 @@ export const PublicProfilePage: React.FC = () => {
                   disabled={sendingInterest || interestSent}
                   onClick={handleSendInterest}
                   className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition ${interestSent
-                      ? 'bg-emerald-600 text-white'
-                      : 'bg-[#C81E3D] hover:bg-[#b01633] text-white disabled:opacity-50'
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-[#C81E3D] hover:bg-[#b01633] text-white disabled:opacity-50'
                     }`}
                 >
                   <Heart className={`w-4 h-4 ${interestSent ? 'fill-white' : ''}`} />
@@ -162,8 +212,8 @@ export const PublicProfilePage: React.FC = () => {
                   type="button"
                   onClick={toggleShortlist}
                   className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl border text-xs font-bold transition ${profile.isShortlisted
-                      ? 'bg-rose-50 border-rose-200 text-rose-700'
-                      : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
+                    ? 'bg-rose-50 border-rose-200 text-rose-700'
+                    : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
                     }`}
                 >
                   <Bookmark className={`w-4 h-4 ${profile.isShortlisted ? 'fill-rose-600' : ''}`} />
@@ -202,8 +252,8 @@ export const PublicProfilePage: React.FC = () => {
             {interestFeedback && (
               <div
                 className={`rounded-xl border px-4 py-2.5 text-xs font-semibold ${interestSent
-                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                    : 'bg-rose-50 border-rose-200 text-rose-700'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                  : 'bg-rose-50 border-rose-200 text-rose-700'
                   }`}
               >
                 {interestFeedback}
@@ -256,11 +306,47 @@ export const PublicProfilePage: React.FC = () => {
               </div>
             )}
 
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-600">
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
               Contact details (phone &amp; email) stay private by default and are never shown without explicit consent after mutual acceptance.
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Sticky Mobile Bottom Action Bar */}
+      <div className="md:hidden fixed bottom-[calc(4.1rem+env(safe-area-inset-bottom,0px))] inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 px-3 py-2 flex items-center gap-2 shadow-lg">
+        <button
+          type="button"
+          disabled={sendingInterest || interestSent}
+          onClick={handleSendInterest}
+          className={`flex-1 min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition ${interestSent
+              ? 'bg-emerald-600 text-white'
+              : 'bg-[#C81E3D] hover:bg-[#b01633] text-white disabled:opacity-50'
+            }`}
+        >
+          <Heart className={`w-4 h-4 ${interestSent ? 'fill-white' : ''}`} />
+          {interestSent ? 'Interest Sent' : sendingInterest ? 'Sending...' : 'Send Interest'}
+        </button>
+        <button
+          type="button"
+          onClick={toggleShortlist}
+          className={`min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-bold ${profile.isShortlisted
+              ? 'bg-rose-50 border-rose-200 text-rose-700'
+              : 'bg-white border-slate-300 text-slate-700'
+            }`}
+        >
+          <Bookmark className={`w-4 h-4 ${profile.isShortlisted ? 'fill-rose-600' : ''}`} />
+          <span>{profile.isShortlisted ? 'Saved' : 'Shortlist'}</span>
+        </button>
+        {!interestSent && (
+          <button
+            type="button"
+            onClick={() => setShowNoteBox((prev) => !prev)}
+            className="min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 bg-white"
+          >
+            + Note
+          </button>
+        )}
       </div>
     </div>
   );

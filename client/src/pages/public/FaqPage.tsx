@@ -104,7 +104,7 @@ export const FaqPage: React.FC = () => {
         </div>
 
         {/* Category Tabs */}
-        <div className="flex flex-wrap justify-center gap-2">
+        <div className="flex flex-nowrap sm:flex-wrap overflow-x-auto sm:justify-center gap-2 pb-1">
           {[
             { id: 'all', label: 'All Questions' },
             { id: 'privacy', label: 'Privacy & Data' },
@@ -115,7 +115,7 @@ export const FaqPage: React.FC = () => {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${
+              className={`min-h-[44px] shrink-0 px-4 py-2 rounded-lg text-xs font-bold transition ${
                 activeTab === tab.id
                   ? 'bg-rose-700 text-white shadow-sm'
                   : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'

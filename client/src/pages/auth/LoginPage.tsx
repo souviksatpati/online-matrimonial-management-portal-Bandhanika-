@@ -5,12 +5,12 @@ import logoImg from '../../assets/brand/logo.png';
 
 export const LoginPage: React.FC = () => {
   return (
-    <div className="max-w-md mx-auto py-12 px-4 sm:px-6">
-      <div className="bg-white p-6 sm:p-8 rounded-xl shadow-sm border border-slate-200">
+    <div className="w-full max-w-md mx-auto py-8 sm:py-12 px-2 sm:px-6">
+      <div className="bg-white p-5 sm:p-8 rounded-xl shadow-sm border border-slate-200">
         <div className="text-center mb-6">
           <Link
             to="/"
-            className="inline-flex items-center justify-center mb-3 cursor-pointer rounded-lg p-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2"
+            className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] mb-3 cursor-pointer rounded-lg p-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2"
             aria-label="Bandhanika, go to home page"
           >
             <img

@@ -125,23 +125,23 @@ export const ConnectionsPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => handleRequestContact(conn.id, 'phone')}
-                        className="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold text-[11px]"
+                        className="min-h-[44px] px-3 py-1.5 rounded-lg bg-slate-900 text-white font-bold text-xs shrink-0"
                       >
                         Request Phone
                       </button>
                     )}
                   </div>
 
-                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <Mail className="w-4 h-4 text-slate-500" />
-                      <span>{conn.sharedContact.email || 'Email hidden (Private)'}</span>
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Mail className="w-4 h-4 text-slate-500 shrink-0" />
+                      <span className="truncate">{conn.sharedContact.email || 'Email hidden (Private)'}</span>
                     </div>
                     {!conn.sharedContact.email && (
                       <button
                         type="button"
                         onClick={() => handleRequestContact(conn.id, 'email')}
-                        className="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold text-[11px]"
+                        className="min-h-[44px] px-3 py-1.5 rounded-lg bg-slate-900 text-white font-bold text-xs shrink-0"
                       >
                         Request Email
                       </button>

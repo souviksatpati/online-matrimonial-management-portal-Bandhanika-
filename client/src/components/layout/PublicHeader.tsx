@@ -58,12 +58,12 @@ export const PublicHeader: React.FC = () => {
         {/* Right Action & Language Switcher */}
         <div className="flex items-center gap-2.5 sm:gap-4">
           {/* Language Switcher */}
-          <div className="relative inline-flex items-center bg-slate-100/90 rounded-lg p-1 text-xs font-medium">
-            <Globe className="w-3.5 h-3.5 text-slate-500 ml-1.5 mr-1" />
+          <div className="relative inline-flex items-center bg-slate-100/90 rounded-lg px-2 min-h-[44px] text-xs font-medium">
+            <Globe className="w-3.5 h-3.5 text-slate-500 mr-1" />
             <select
               value={language}
               onChange={(e) => setLanguage(e.target.value as any)}
-              className="bg-transparent border-none text-xs font-semibold text-slate-700 cursor-pointer focus:outline-none pr-1"
+              className="bg-transparent border-none min-h-[44px] text-xs font-semibold text-slate-700 cursor-pointer focus:outline-none pr-1"
               aria-label="Select Language"
             >
               <option value="en">EN</option>
@@ -84,7 +84,7 @@ export const PublicHeader: React.FC = () => {
           ) : (
             <Link
               to="/"
-              className="hidden sm:inline-flex items-center px-3 py-2 text-xs sm:text-sm font-semibold text-slate-600 hover:text-rose-700 hover:bg-rose-50/60 rounded-xl transition focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+              className="hidden sm:inline-flex items-center min-h-[44px] px-3 py-2 text-xs sm:text-sm font-semibold text-slate-600 hover:text-rose-700 hover:bg-rose-50/60 rounded-xl transition focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
             >
               Back to home
             </Link>
@@ -94,7 +94,7 @@ export const PublicHeader: React.FC = () => {
           <button
             type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="lg:hidden p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-rose-500"
+            className="lg:hidden min-w-[44px] min-h-[44px] inline-flex items-center justify-center p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-rose-500"
             aria-label="Toggle navigation menu"
             aria-expanded={mobileMenuOpen}
           >

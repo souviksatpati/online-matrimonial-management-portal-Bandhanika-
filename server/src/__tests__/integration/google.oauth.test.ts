@@ -178,4 +178,21 @@ describe('Part B: Google-Only Sign-In, Consent Enforcement & Step-1 Mobile OTP',
       config.NODE_ENV = prevNodeEnv;
     }
   });
+
+  it('revokes session on POST /api/auth/logout, sets Cache-Control: no-store, and rejects old cookie', async () => {
+    const sessionCookie = `${CONSTANTS.SESSION_COOKIE_NAME}=${userSessionToken}`;
+
+    const beforeRes = await request(app).get('/api/auth/me').set('Cookie', sessionCookie);
+    expect(beforeRes.status).toBe(200);
+    expect(beforeRes.headers['cache-control']).toContain('no-store');
+
+    const logoutRes = await request(app)
+      .post('/api/auth/logout')
+      .set('Cookie', sessionCookie)
+      .set('x-skip-csrf-for-test', 'true');
+    expect(logoutRes.status).toBe(200);
+
+    const afterRes = await request(app).get('/api/auth/me').set('Cookie', sessionCookie);
+    expect(afterRes.status).toBe(401);
+  });
 });

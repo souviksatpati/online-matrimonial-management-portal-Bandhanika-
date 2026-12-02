@@ -1,5 +1,6 @@
 import express, { Express, Request, Response } from 'express';
 import cookieParser from 'cookie-parser';
+import { CONSTANTS } from './config/constants.js';
 import { helmetMiddleware, corsMiddleware } from './middleware/security.js';
 import { requestLogger } from './middleware/requestLogger.js';
 import { csrfProtection } from './middleware/csrf.js';
@@ -48,6 +49,15 @@ export const createApp = (): Express => {
 
   // 4. Cookie parser
   app.use(cookieParser());
+
+  // Prevent browser caching of authenticated API responses
+  app.use('/api', (req: Request, res: Response, next) => {
+    if (req.cookies?.[CONSTANTS.SESSION_COOKIE_NAME]) {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+      res.setHeader('Pragma', 'no-cache');
+    }
+    next();
+  });
 
   // 5. Structured Request Logger (route metadata only; no request data)
   app.use(requestLogger);
