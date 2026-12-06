@@ -1,6 +1,4 @@
-# Applicant-Only Online Matrimonial Portal
-hi this is souvik
-
+# Applicant-Only Online Matrimonial Port
 
 ## Product Requirements Document (PRD) and Functional Specification
 
