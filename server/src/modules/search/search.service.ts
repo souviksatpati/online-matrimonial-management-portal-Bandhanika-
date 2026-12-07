@@ -47,24 +47,44 @@ export interface SearchCardDto {
   heightCm: number | null;
   maritalStatus: string | null;
   religion: string | null;
+  community?: string | null;
   motherTongue: string | null;
   highestEducation: string | null;
   occupation: string | null;
   city: string | null;
   state: string | null;
   diet: string | null;
+  aboutExcerpt?: string | null;
   verificationLevel: number;
   verificationLabel: string;
   familyAssistedLabel: boolean;
   hasApprovedPhoto: boolean;
   mainPhotoUrl: string | null;
+  mainPhotoBlur?: string | null;
+  isDemo?: boolean;
+}
+
+export function formatMemberName(
+  fullName: string,
+  nameDisplay?: string | null,
+  isConnected?: boolean
+): string {
+  const trimmed = (fullName || '').trim();
+  if (!trimmed) return 'Member';
+  if (isConnected || nameDisplay === 'full_name') return trimmed;
+  const parts = trimmed.split(/\s+/);
+  if (nameDisplay === 'first_name_only' || parts.length === 1) {
+    return parts[0] || trimmed;
+  }
+  const lastInitial = parts[parts.length - 1]?.[0]?.toUpperCase();
+  return lastInitial ? `${parts[0]} ${lastInitial}.` : parts[0] || trimmed;
 }
 
 export function getVerificationBadgeLabel(level: number): string {
   if (level >= 4) return 'Work email verified';
   if (level === 3) return 'ID verified';
   if (level === 2) return 'Photo verified';
-  if (level === 1) return 'Contact verified';
+  if (level === 1) return 'Email verified';
   return 'Registered';
 }
 
@@ -77,37 +97,47 @@ export function toSearchCard(row: {
   heightCm: number | null;
   maritalStatus: string | null;
   religion: string | null;
+  community?: string | null;
   motherTongue: string | null;
   highestEducation: string | null;
   occupation: string | null;
   city: string | null;
   state: string | null;
   diet: string | null;
+  aboutExcerpt?: string | null;
   verificationLevel: number;
   familyAssistedLabel: boolean;
   hasApprovedPhoto: boolean;
   mainPhotoId: string | null;
+  mainPhotoBlur?: string | null;
+  nameDisplay?: string | null;
+  isConnected?: boolean;
+  isDemo?: boolean;
 }, viewerId: string): SearchCardDto {
   return {
     userId: row.userId,
     matrimonyId: row.matrimonyId,
-    fullName: row.fullName,
+    fullName: formatMemberName(row.fullName, row.nameDisplay, row.isConnected),
     gender: row.gender,
     age: row.age,
     heightCm: row.heightCm,
     maritalStatus: row.maritalStatus,
     religion: row.religion,
+    community: row.community ?? null,
     motherTongue: row.motherTongue,
     highestEducation: row.highestEducation,
     occupation: row.occupation,
     city: row.city,
     state: row.state,
     diet: row.diet,
+    aboutExcerpt: row.aboutExcerpt ?? null,
     verificationLevel: row.verificationLevel,
     verificationLabel: getVerificationBadgeLabel(row.verificationLevel),
     familyAssistedLabel: row.familyAssistedLabel,
     hasApprovedPhoto: row.hasApprovedPhoto,
-    mainPhotoUrl: row.mainPhotoId ? signPhotoUrl(row.mainPhotoId, viewerId, true) : null,
+    mainPhotoUrl: row.mainPhotoId ? signPhotoUrl(row.mainPhotoId, viewerId, 'card') : null,
+    mainPhotoBlur: row.mainPhotoBlur ?? null,
+    isDemo: Boolean(row.isDemo),
   };
 }
 
@@ -123,18 +153,33 @@ export class SearchService {
       );
     }
 
-    const excludedIds = await getExcludedUserIds(viewerId);
-    const viewerPref = await prisma.partnerPreference.findUnique({
-      where: { userId: viewerId },
-      select: { partnerGender: true },
-    });
+    const [excludedIds, viewerPref, viewerUser] = await Promise.all([
+      getExcludedUserIds(viewerId),
+      prisma.partnerPreference.findUnique({
+        where: { userId: viewerId },
+        select: { partnerGender: true },
+      }),
+      prisma.user.findUnique({
+        where: { id: viewerId },
+        select: { gender: true },
+      }),
+    ]);
+
+    const oppositeGender =
+      viewerUser?.gender === 'male'
+        ? 'female'
+        : viewerUser?.gender === 'female'
+          ? 'male'
+          : undefined;
 
     const effectiveGender =
-      q.gender && q.gender !== 'any'
-        ? q.gender
-        : viewerPref?.partnerGender && viewerPref.partnerGender !== 'any'
-          ? viewerPref.partnerGender
-          : undefined;
+      q.gender === 'any'
+        ? undefined
+        : q.gender && q.gender !== 'default'
+          ? q.gender
+          : viewerPref?.partnerGender && viewerPref.partnerGender !== 'any'
+            ? viewerPref.partnerGender
+            : oppositeGender;
 
     const where: Record<string, unknown> = {
       status: 'ACTIVE',
@@ -195,8 +240,52 @@ export class SearchService {
       prisma.searchProfile.count({ where }),
     ]);
 
+    const userIds = rows.map((r: { userId: string }) => r.userId);
+    const enrichedUsers = userIds.length
+      ? await prisma.user.findMany({
+          where: { id: { in: userIds } },
+          select: {
+            id: true,
+            isDemo: true,
+            privacySetting: { select: { nameDisplay: true } },
+            personalDetail: { select: { aboutYourself: true, community: true } },
+            photos: {
+              where: { isMain: true },
+              select: { blurDataUrl: true },
+              take: 1,
+            },
+          },
+        })
+      : [];
+    const userMetaMap = new Map<
+      string,
+      { isDemo: boolean; nameDisplay?: string | null; aboutExcerpt?: string | null; community?: string | null; mainPhotoBlur?: string | null }
+    >();
+    for (const u of enrichedUsers) {
+      userMetaMap.set(u.id, {
+        isDemo: Boolean(u.isDemo),
+        nameDisplay: u.privacySetting?.nameDisplay,
+        aboutExcerpt: u.personalDetail?.aboutYourself?.slice(0, 140) || null,
+        community: u.personalDetail?.community || null,
+        mainPhotoBlur: u.photos?.[0]?.blurDataUrl || null,
+      });
+    }
+
     return {
-      items: rows.map((r: Parameters<typeof toSearchCard>[0]) => toSearchCard(r, viewerId)),
+      items: rows.map((r: Parameters<typeof toSearchCard>[0]) => {
+        const meta = userMetaMap.get(r.userId);
+        return toSearchCard(
+          {
+            ...r,
+            isDemo: meta?.isDemo ?? false,
+            nameDisplay: meta?.nameDisplay,
+            aboutExcerpt: meta?.aboutExcerpt,
+            community: meta?.community,
+            mainPhotoBlur: meta?.mainPhotoBlur,
+          },
+          viewerId
+        );
+      }),
       total: Math.min(total, MAX_SEARCH_DEPTH),
       page: q.page,
       limit: q.limit,
@@ -213,7 +302,8 @@ export class SearchService {
       throw new NotFoundError('Profile not found or not available.');
     }
 
-    return toSearchCard(row, viewerId);
+    const u = await prisma.user.findUnique({ where: { id: row.userId }, select: { isDemo: true } });
+    return toSearchCard({ ...row, isDemo: Boolean(u?.isDemo) }, viewerId);
   }
 
   /**
@@ -280,14 +370,43 @@ export class SearchService {
       return a;
     })();
 
-    const shortlisted = await prisma.shortlistedProfile.findUnique({
-      where: { userId_shortlistedUserId: { userId: viewerId, shortlistedUserId: target.id } },
-    });
+    const [shortlisted, connection, viewerSearch, targetPref] = await Promise.all([
+      prisma.shortlistedProfile.findUnique({
+        where: { userId_shortlistedUserId: { userId: viewerId, shortlistedUserId: target.id } },
+      }),
+      prisma.connection.findFirst({
+        where: {
+          status: 'ACTIVE',
+          OR: [
+            { userA: viewerId, userB: target.id },
+            { userA: target.id, userB: viewerId },
+          ],
+        },
+        select: { id: true },
+      }),
+      prisma.searchProfile.findUnique({ where: { userId: viewerId } }),
+      prisma.partnerPreference.findUnique({ where: { userId: target.id } }),
+    ]);
+
+    const isConnected = Boolean(connection) || target.id === viewerId;
+
+    let prefMatched = 0;
+    let prefTotal = 0;
+    if (targetPref && viewerSearch) {
+      prefTotal = 4;
+      if (viewerSearch.age >= targetPref.ageMin && viewerSearch.age <= targetPref.ageMax) prefMatched++;
+      if (!viewerSearch.heightCm || (viewerSearch.heightCm >= targetPref.heightMinCm && viewerSearch.heightCm <= targetPref.heightMaxCm)) prefMatched++;
+      if (targetPref.partnerGender === 'any' || targetPref.partnerGender === viewerSearch.gender) prefMatched++;
+      if (!targetPref.preferredState || targetPref.preferredState === viewerSearch.state) prefMatched++;
+    }
 
     return {
       userId: target.id,
       matrimonyId: target.matrimonyId,
-      fullName: target.fullName,
+      fullName: formatMemberName(target.fullName, priv?.nameDisplay, isConnected),
+      isConnected,
+      isDemo: target.isDemo,
+      preferenceMatchSummary: prefTotal > 0 ? { matched: prefMatched, total: prefTotal } : null,
       gender: target.gender,
       age,
       verificationLevel: target.verificationLevel,
@@ -384,10 +503,12 @@ export class SearchService {
         : null,
 
       // Approved public photos only (signed for viewer)
-      photos: target.photos.map((p: { id: string; isMain: boolean; isBlurred: boolean }) => ({
+      photos: target.photos.map((p: { id: string; isMain: boolean; isBlurred: boolean; blurDataUrl?: string | null }) => ({
         id: p.id,
-        url: signPhotoUrl(p.id, viewerId, false),
-        thumbnailUrl: signPhotoUrl(p.id, viewerId, true),
+        url: signPhotoUrl(p.id, viewerId, 'large'),
+        cardUrl: signPhotoUrl(p.id, viewerId, 'card'),
+        thumbnailUrl: signPhotoUrl(p.id, viewerId, 'thumb'),
+        blurDataUrl: p.blurDataUrl || null,
         isMain: p.isMain,
         isBlurred: p.isBlurred,
       })),

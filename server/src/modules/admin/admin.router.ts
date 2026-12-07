@@ -15,10 +15,124 @@ import {
 import { ADMIN_ROLES } from './admin.roles.js';
 import { config } from '../../config/index.js';
 import { prisma } from '../../services/prisma.js';
+import { googleOAuthService } from '../auth/googleOAuth.service.js';
+import { loginRateLimiter } from '../../middleware/rateLimiter.js';
+
+const ADMIN_GOOGLE_OAUTH_COOKIE = 'bandhanika_admin_google_oauth';
 
 export const adminRouter = Router();
 
 // ─── 1. Admin Authentication Endpoints (/api/admin/auth/*) ───────────────────
+adminRouter.get('/auth/config', (_req: Request, res: Response) => {
+  const demoEnabled = config.DEMO_LOGIN_ENABLED === true && Boolean(config.DEMO_ADMIN_PASSWORD);
+  res.json({
+    success: true,
+    data: {
+      googleEnabled: googleOAuthService.isConfigured(),
+      demoLoginEnabled: demoEnabled,
+      ...(demoEnabled
+        ? {
+            demoAdminEmail: 'demo.admin@bandhanika.com',
+            demoAdminPassword: config.DEMO_ADMIN_PASSWORD,
+          }
+        : {}),
+    },
+  });
+});
+
+adminRouter.get('/auth/google', loginRateLimiter, (_req: Request, res: Response) => {
+  if (!googleOAuthService.isConfigured()) {
+    res.redirect(`${config.CLIENT_APP_URL}/admin/login?error=google_not_configured`);
+    return;
+  }
+
+  const { authUrl, stateCookieValue } = googleOAuthService.createAuthorizationRequest(
+    true,
+    googleOAuthService.getAdminRedirectUri()
+  );
+  res.cookie(ADMIN_GOOGLE_OAUTH_COOKIE, stateCookieValue, {
+    httpOnly: true,
+    secure: config.NODE_ENV === 'production',
+    sameSite: 'lax',
+    maxAge: 10 * 60 * 1000,
+    path: '/',
+  });
+  res.redirect(authUrl);
+});
+
+adminRouter.get('/auth/google/callback', loginRateLimiter, async (req: Request, res: Response) => {
+  const stateCookie = req.cookies?.[ADMIN_GOOGLE_OAUTH_COOKIE] as string | undefined;
+  res.clearCookie(ADMIN_GOOGLE_OAUTH_COOKIE, { path: '/' });
+
+  if (req.query.error) {
+    res.redirect(`${config.CLIENT_APP_URL}/admin/login?error=google_cancelled`);
+    return;
+  }
+
+  const code = typeof req.query.code === 'string' ? req.query.code : '';
+  const state = typeof req.query.state === 'string' ? req.query.state : '';
+
+  if (!code || !state) {
+    res.redirect(`${config.CLIENT_APP_URL}/admin/login?error=google_invalid_request`);
+    return;
+  }
+
+  try {
+    const { userInfo } = await googleOAuthService.exchangeCodeForUserInfo(
+      code,
+      state,
+      stateCookie,
+      googleOAuthService.getAdminRedirectUri()
+    );
+    const { token } = await adminAuthService.loginWithGoogleEmail(userInfo.email, req);
+
+    const cookieName = config.ADMIN_COOKIE_NAME || 'bandhanika_admin_session';
+    const ttlHours = config.ADMIN_SESSION_TTL_HOURS || 8;
+    res.cookie(cookieName, token, {
+      httpOnly: true,
+      secure: config.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: ttlHours * 3600 * 1000,
+      path: '/',
+    });
+    res.redirect(`${config.CLIENT_APP_URL}/admin/dashboard`);
+  } catch (err: unknown) {
+    const e = err as { message?: string; statusCode?: number };
+    const isNotAdmin = e?.message === 'Not an admin account' || e?.statusCode === 403;
+    res.redirect(`${config.CLIENT_APP_URL}/admin/login?error=${isNotAdmin ? 'not_an_admin' : 'google_auth_failed'}`);
+  }
+});
+
+adminRouter.post('/auth/demo-login', loginRateLimiter, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { email, password } = req.body as { email?: string; password?: string };
+    const { token, admin } = await adminAuthService.demoAdminLogin({
+      email: email || '',
+      password: password || '',
+      req,
+    });
+
+    const cookieName = config.ADMIN_COOKIE_NAME || 'bandhanika_admin_session';
+    const ttlHours = config.ADMIN_SESSION_TTL_HOURS || 8;
+
+    res.cookie(cookieName, token, {
+      httpOnly: true,
+      secure: config.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: ttlHours * 3600 * 1000,
+      path: '/',
+    });
+
+    res.json({
+      success: true,
+      message: 'Demo admin login successful',
+      token,
+      admin,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
 adminRouter.post('/auth/login', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { email, password, totpCode } = req.body;
@@ -83,6 +197,84 @@ adminRouter.get('/dashboard', requireAdminAuth, async (_req: Request, res: Respo
     next(err);
   }
 });
+
+// Metadata-only overview of interests & connections (D3: never exposes message bodies)
+adminRouter.get(
+  '/interactions-overview',
+  requireAdminAuth,
+  preventChatSnooping,
+  async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      const [interests, connections] = await Promise.all([
+        prisma.interestRequest.findMany({
+          orderBy: { createdAt: 'desc' },
+          take: 25,
+          select: {
+            id: true,
+            senderId: true,
+            recipientId: true,
+            status: true,
+            createdAt: true,
+            updatedAt: true,
+          },
+        }),
+        prisma.connection.findMany({
+          orderBy: { createdAt: 'desc' },
+          take: 25,
+          select: {
+            id: true,
+            userA: true,
+            userB: true,
+            status: true,
+            createdAt: true,
+            endedAt: true,
+          },
+        }),
+      ]);
+      res.json({ success: true, data: { interests, connections } });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// Super Admin user deletion (audited)
+adminRouter.delete(
+  '/users/:userId',
+  requireAdminAuth,
+  requireAdminRole(ADMIN_ROLES.SUPER_ADMIN),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const targetUserId = req.params.userId!;
+      const reason = typeof req.body?.reason === 'string' && req.body.reason.trim()
+        ? req.body.reason.trim()
+        : 'Deleted by Super Admin';
+      const existing = await prisma.user.findUnique({
+        where: { id: targetUserId },
+        select: { id: true, email: true, matrimonyId: true },
+      });
+      if (!existing) {
+        res.status(404).json({ success: false, error: { message: 'User not found' } });
+        return;
+      }
+
+      await prisma.user.delete({ where: { id: targetUserId } });
+      await adminAuditService.log({
+        adminId: req.adminUser!.id,
+        action: 'admin_user_deleted',
+        targetType: 'user',
+        targetId: targetUserId,
+        reason,
+        details: { matrimonyId: existing.matrimonyId },
+        req,
+      });
+
+      res.json({ success: true, data: { deleted: true, id: targetUserId } });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
 
 // ─── 3. Moderation & Queues (/api/admin/moderation/*) ────────────────────────
 adminRouter.get(

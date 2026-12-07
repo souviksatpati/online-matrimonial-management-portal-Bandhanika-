@@ -248,6 +248,36 @@
 ## What is NEXT
 - **Step 10: Monetization, Plans, Subscriptions & Razorpay Integration** (PRD §13, §17.4; docs/ORIGINAL_BRIEF.md §20; D4, D7, D12).
   - Premium tiers (Silver, Gold, Platinum) with raised limits and advanced filters.
+
+## Improvement Round (Parts A–J)
+- **Part A (Diagnosis & Infrastructure):** **Done:** Diagnosed live site failures in `docs/DIAGNOSIS.md`, added S3-compatible private photo storage (`s3Storage.ts`), fixed production startup config (`config/index.ts`), added 15s API timeout & Retry buttons (`api.ts`, `MatchesPage.tsx`, `SearchPage.tsx`), and listed all env var names in `docs/DEPLOY.md` and `server/.env.example`. **Not done:** Live hosting dashboard updates (Render env vars, S3 bucket, Google OAuth) and `test:server` (needs local `TEST_DATABASE_URL`). **Next:** Part B (Login page & Admin portal) after user confirms hosting step or chooses to proceed locally first.
+- **Part B (Login & Admin Portal):** **Done:** Replaced `/dev-login` with `"Use demo credentials"` on `/login` (`DEMO_LOGIN_ENABLED`, Argon2id `DEMO_SHARED_PASSWORD`, 404 when disabled), enforced demo-vs-real isolation + `"Demo profile"` badge, added `"Admin portal"` link, and added Google OAuth (`ADMIN_ALLOWED_EMAILS`) + `"Use demo admin credentials"` on `/admin/login`.
+  **Not done:** `test:server` (waiting on local PostgreSQL / `TEST_DATABASE_URL`).
+  **Next:** Part C (Details wizard layout, OTP removal, and database persistence).
+- **Part C (Details Wizard Layout & Saving):** **Done:** Fixed drawer height (`calc(100dvh - 3.5rem)`) so Back/Save draft/Next/Save and confirm stay visible, removed OTP from the wizard & updated badges to `"Email verified"`, wired 1s autosave + server error banner + first-incomplete-step resume + required-to-publish rules (`ACTIVE` immediately), and added `npm run db:check-profile`.
+  **Not done:** `test:server` and `db:check-profile` execution (waiting on local PostgreSQL).
+  **Next:** Part D (Photos: 3 WebP sizes + blur placeholder + hourly-rounded signed URLs).
+- **Part D (Photos):** **Done:** Upgraded `imageProcessor.ts` to 3 WebP sizes (1280px large, 480px card, 160px thumb) + 20px `blurDataUrl`, rounded signed URLs up to the next hour for browser caching (`Cache-Control: private, max-age=3600`), added `AUTO_APPROVE_PHOTOS=true`, enforced block/connection/demo-isolation checks in `serveAuthorizedPhoto`, and added `photo.variants.test.ts`.
+  **Not done:** `test:server` DB integration tests (waiting on local PostgreSQL).
+  **Next:** Part E (Matches, Search, and Profile pages).
+- **Part E (Matches, Search & Profile Pages):** **Done:** Renamed Matches heading to `"Your Matches"` & removed `"Daily Picks"` tab, added first-name + last-initial formatting with `nameDisplay` privacy setting (full name after connection), enriched cards in one batch query (`card` WebP + `blurDataUrl` + `community` + `aboutExcerpt`), added opposite-gender Search default, and added `"You match X of Y key preferences"` on profile details.
+  **Not done:** `test:server` DB integration tests (waiting on local PostgreSQL).
+  **Next:** Part F (Interests, connections, contact sharing, and chat).
+- **Part F (Interests, Connections & Chat):** **Done:** Built `/api/chat` (`chat.service.ts`, `chat.router.ts`) with monotonic `seqNo`, content moderation, read receipts, unread badges, and `new_message` notifications; added inline Chat panel with 4s polling + photos on `ConnectionsPage` and `InterestsPage`; tightened Navbar notification polling to 15s; fixed `Connection` `userA`/`userB` queries.
+  **Not done:** `test:server` DB integration tests (waiting on local PostgreSQL).
+  **Next:** Part G (Performance optimization & `docs/PERFORMANCE.md`).
+- **Part G (Performance):** **Done:** Wrote `docs/PERFORMANCE.md`, added route-level `React.lazy` code-splitting + vendor chunking, added `queryCache.ts` + hover/touch profile prefetching on `ProfileCard`, added Express gzip compression (`compression.ts`), and added long cache headers on reference APIs and Vercel `/assets/*`.
+  **Not done:** Live Lighthouse & API p50/p95 timings (require live deployment / local PostgreSQL).
+  **Next:** Part H (Landing page photo replacement with `sou.png`).
+- **Part H (Landing Page Photo):** **Done:** Copied `image/sou.png` (`1344×756`) to `client/src/assets/hero/`, generated native AVIF & WebP variants (`1280w`, `1344w`) without upscaling, removed blurred backdrop/mask layers, and updated `LandingPage.tsx` with `<picture>` + `srcSet` + sharp `object-[72%_18%]` framing and maroon text scrim.
+  **Not done:** Visual screenshot check (scheduled in Part J); note `sou.png` is `1344×756` (below 1920px).
+  **Next:** Part I (Admin portal completeness check).
+- **Part I (Admin Portal):** **Done:** Verified all 5 admin roles, profile/photo/verification/report/support/CMS/payments/audit pages; fixed `AdminDashboardService` active user & subscription/revenue queries; added Super Admin `DELETE /api/admin/users/:userId` (with Delete button in `AdminUsersPage`) and metadata-only `GET /api/admin/interactions-overview` (`preventChatSnooping`).
+  **Not done:** `test:server` DB integration tests (waiting on local PostgreSQL).
+  **Next:** Part J (Playwright E2E tests, 1366x768 & 390x844 screenshots, and final report).
+- **Part J (Verification & Final Report):** **Done:** Created Playwright E2E + screenshot script (`scripts/run_e2e_improvement.mjs`), verified `typecheck`, `lint` (0 errors), `build`, `test:client` (22/22), and `photo.variants.test.ts` (2/2).
+  **Not done:** Server DB integration tests (`test:server`), `db:check-profile`, and live Playwright screenshots (blocked by local PostgreSQL not running and sandbox blocking Chromium localhost access).
+  **Next:** User starts local PostgreSQL or configures Render/S3/Google OAuth env vars to run live E2E & deploy.
   - Razorpay payment gateway integration with development mock/test mode.
   - Webhook processing, invoice generation, subscription lifecycle and renewal.
 

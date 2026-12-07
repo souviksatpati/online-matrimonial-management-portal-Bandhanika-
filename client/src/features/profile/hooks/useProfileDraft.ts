@@ -31,9 +31,18 @@ export function useProfileDraft() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [lastSaved, setLastSaved] = useState<Date | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [completedSteps, setCompletedSteps] = useState<number[]>([]);
   const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const getFirstIncompleteStep = (d: ProfileDraft): number => {
+    if (!d.gender || !d.dateOfBirth || !d.maritalStatus || !d.heightCm || !d.religion || !d.motherTongue) return 1;
+    if (!d.educationList?.length || !d.educationList[0]?.highestEducation || !d.careerList?.length || !d.careerList[0]?.occupation) return 2;
+    if (!d.state || !d.city) return 4;
+    if (!d.photos?.length) return 6;
+    return 7;
+  };
 
   // 1. Load initial draft on mount or when user changes
   useEffect(() => {
@@ -44,8 +53,7 @@ export function useProfileDraft() {
         const saved = await profileService.getProfile(userId);
         if (active) {
           if (saved) {
-            // Keep fresh registration facts synced from auth session
-            setDraft({
+            const merged: ProfileDraft = {
               ...saved,
               matrimonyId: user?.matrimonyId || saved.matrimonyId,
               fullName: user?.fullName || saved.fullName,
@@ -54,7 +62,14 @@ export function useProfileDraft() {
               email: user?.email || saved.email,
               mobile: user?.mobile || saved.mobile,
               profileFor: user?.profileFor || saved.profileFor,
-            });
+            };
+            const isPublished = ['published_preview', 'ACTIVE', 'PENDING_APPROVAL', 'APPROVED'].includes(
+              merged.profileStatus
+            );
+            if (!isPublished) {
+              merged.currentStep = getFirstIncompleteStep(merged);
+            }
+            setDraft(merged);
             if (saved.lastSavedAt) {
               setLastSaved(new Date(saved.lastSavedAt));
             }
@@ -101,7 +116,7 @@ export function useProfileDraft() {
     }
   }, []);
 
-  // 2. Debounced Autosave on Draft Changes
+  // 2. Debounced Autosave on Draft Changes (~1s after last change)
   const triggerAutosave = useCallback(
     (updatedDraft: ProfileDraft) => {
       if (autosaveTimerRef.current) {
@@ -110,6 +125,7 @@ export function useProfileDraft() {
       autosaveTimerRef.current = setTimeout(async () => {
         try {
           setSaving(true);
+          setSaveError(null);
           const saved = await profileService.saveDraft(userId, updatedDraft);
           setLastSaved(new Date());
           setDraft((prev) => ({
@@ -118,11 +134,12 @@ export function useProfileDraft() {
             profileStatus: saved.profileStatus,
           }));
         } catch (err: any) {
+          setSaveError(err?.response?.data?.error?.message || 'Could not save changes to server. Your edits are kept.');
           applyServerErrors(err);
         } finally {
           setSaving(false);
         }
-      }, 600); // 600ms debounce
+      }, 1000);
     },
     [userId, applyServerErrors]
   );
@@ -222,12 +239,34 @@ export function useProfileDraft() {
     [triggerAutosave]
   );
 
-  const nextStep = useCallback(() => {
+  const nextStep = useCallback(async () => {
     const isValid = validateStep(draft.currentStep);
     if (isValid && draft.currentStep < 7) {
-      goToStep(draft.currentStep + 1);
+      const nextStepNum = draft.currentStep + 1;
+      const nextDraft = { ...draft, currentStep: nextStepNum };
+      if (autosaveTimerRef.current) {
+        clearTimeout(autosaveTimerRef.current);
+        autosaveTimerRef.current = null;
+      }
+      try {
+        setSaving(true);
+        setSaveError(null);
+        const saved = await profileService.saveDraft(userId, nextDraft);
+        setLastSaved(new Date());
+        setDraft((prev) => ({
+          ...prev,
+          currentStep: nextStepNum,
+          completenessPercent: saved.completenessPercent,
+          profileStatus: saved.profileStatus,
+        }));
+      } catch (err: any) {
+        setSaveError(err?.response?.data?.error?.message || 'Could not save step to server. Please try again.');
+        applyServerErrors(err);
+      } finally {
+        setSaving(false);
+      }
     }
-  }, [draft.currentStep, validateStep, goToStep]);
+  }, [draft, validateStep, userId, applyServerErrors]);
 
   const prevStep = useCallback(() => {
     if (draft.currentStep > 1) {
@@ -237,8 +276,13 @@ export function useProfileDraft() {
 
   // 7. Manual Save Draft
   const saveNow = useCallback(async () => {
+    if (autosaveTimerRef.current) {
+      clearTimeout(autosaveTimerRef.current);
+      autosaveTimerRef.current = null;
+    }
     try {
       setSaving(true);
+      setSaveError(null);
       const saved = await profileService.saveDraft(userId, draft);
       setLastSaved(new Date());
       setDraft((prev) => ({
@@ -247,6 +291,7 @@ export function useProfileDraft() {
         profileStatus: saved.profileStatus,
       }));
     } catch (err: any) {
+      setSaveError(err?.response?.data?.error?.message || 'Could not save draft. Your edits are kept.');
       applyServerErrors(err);
     } finally {
       setSaving(false);
@@ -389,6 +434,7 @@ export function useProfileDraft() {
     loading,
     saving,
     lastSaved,
+    saveError,
     errors,
     completedSteps,
     updateField,

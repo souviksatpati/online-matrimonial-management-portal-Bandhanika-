@@ -92,7 +92,9 @@ export class ConnectionService {
         status: conn.status,
         firstMessageRule: conn.firstMessageRule,
         createdAt: conn.createdAt.toISOString(),
-        profile: prof ? toSearchCard(prof as Parameters<typeof toSearchCard>[0], userId) : null,
+        profile: prof
+          ? toSearchCard({ ...(prof as Parameters<typeof toSearchCard>[0]), isConnected: true }, userId)
+          : null,
         sharedContact: {
           phone: approvedPhone && otherUser ? otherUser.mobile : null,
           email: approvedEmail && otherUser ? otherUser.email : null,

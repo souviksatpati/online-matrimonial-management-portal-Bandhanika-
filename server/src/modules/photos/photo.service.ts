@@ -3,11 +3,13 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
 import { prisma } from '../../services/prisma.js';
+import { config } from '../../config/index.js';
 import { AppError, ForbiddenError, NotFoundError } from '../../utils/errors.js';
 import { storageService } from './localPrivateStorage.js';
 import { photoScanner } from './photoScanner.js';
 import { processUploadedImage, hammingDistance, blurImageBuffer } from './imageProcessor.js';
 import { signPhotoUrl, verifyPhotoSignature } from './signedUrl.js';
+import { syncSearchProfile } from '../search/searchSync.service.js';
 
 const MAX_PHOTOS_PER_USER = 6;
 const DUPLICATE_HAMMING_THRESHOLD = 5;
@@ -56,19 +58,23 @@ export class PhotoService {
     isBlurred: boolean;
     status: string;
     scanNote: string | null;
+    blurDataUrl?: string | null;
     fileSizeBytes: number;
     width: number;
     height: number;
     createdAt: Date;
     photoHash?: { duplicateFlagged: boolean } | null;
   }) {
-    const signedUrl = signPhotoUrl(photo.id, photo.userId, false);
-    const thumbnailUrl = signPhotoUrl(photo.id, photo.userId, true);
+    const signedUrl = signPhotoUrl(photo.id, photo.userId, 'large');
+    const cardUrl = signPhotoUrl(photo.id, photo.userId, 'card');
+    const thumbnailUrl = signPhotoUrl(photo.id, photo.userId, 'thumb');
     return {
       id: photo.id,
       dataUrl: signedUrl,
       url: signedUrl,
+      cardUrl,
       thumbnailUrl,
+      blurDataUrl: photo.blurDataUrl || null,
       isMain: photo.isMain,
       displayOrder: photo.displayOrder,
       visibility: photo.visibility as 'everyone' | 'connections' | 'private',
@@ -118,13 +124,20 @@ export class PhotoService {
     // 3. Automated scan interface (dev stub -> pending_scan / pending manual review)
     const scanResult = await photoScanner.scan(processed.mainBuffer);
 
-    // 4. Store in private storage (never static public folder)
+    // 4. Store 3 WebP sizes in private storage (never static public folder)
     const fileUuid = crypto.randomUUID();
     const storageKey = `${userId}/${fileUuid}.webp`;
+    const cardKey = `${userId}/${fileUuid}_card.webp`;
     const thumbnailKey = `${userId}/${fileUuid}_thumb.webp`;
 
     await storageService.putObject(storageKey, processed.mainBuffer, 'image/webp');
+    await storageService.putObject(cardKey, processed.cardBuffer, 'image/webp');
     await storageService.putObject(thumbnailKey, processed.thumbnailBuffer, 'image/webp');
+
+    const initialStatus =
+      config.AUTO_APPROVE_PHOTOS && scanResult.status !== 'quarantined'
+        ? 'approved'
+        : scanResult.status;
 
     // 5. Persist DB records in a transaction
     const isMain = existingCount === 0;
@@ -133,7 +146,9 @@ export class PhotoService {
         data: {
           userId,
           storageKey,
+          cardKey,
           thumbnailKey,
+          blurDataUrl: processed.blurDataUrl,
           mimeType: 'image/webp',
           width: processed.width,
           height: processed.height,
@@ -142,7 +157,7 @@ export class PhotoService {
           displayOrder: existingCount,
           visibility: meta.visibility,
           isBlurred: meta.isBlurred,
-          status: scanResult.status,
+          status: initialStatus,
           scanNote: scanResult.note,
           rightsConfirmed: true,
         },
@@ -160,6 +175,8 @@ export class PhotoService {
 
       return { ...photo, photoHash: hash };
     });
+
+    await syncSearchProfile(userId);
 
     return this.formatPhotoForOwner(created);
   }
@@ -204,6 +221,8 @@ export class PhotoService {
         include: { photoHash: { select: { duplicateFlagged: true } } },
       });
     });
+
+    await syncSearchProfile(userId);
 
     return this.formatPhotoForOwner(updated);
   }
@@ -259,7 +278,12 @@ export class PhotoService {
 
     // Remove stored files from private storage
     await storageService.deleteObject(existing.storageKey);
+    if (existing.cardKey) {
+      await storageService.deleteObject(existing.cardKey).catch(() => undefined);
+    }
     await storageService.deleteObject(existing.thumbnailKey);
+
+    await syncSearchProfile(userId);
 
     return { deleted: true, id: photoId };
   }
@@ -285,9 +309,42 @@ export class PhotoService {
     }
 
     const isOwner = photo.userId === viewerId;
-    const isConnected = false; // Step 5 connections will plug in here
+    let isConnected = false;
 
     if (!isOwner) {
+      const [blocked, connection, viewerUser, ownerUser] = await Promise.all([
+        prisma.blockedUser.findFirst({
+          where: {
+            OR: [
+              { blockerId: viewerId, blockedId: photo.userId },
+              { blockerId: photo.userId, blockedId: viewerId },
+            ],
+          },
+          select: { id: true },
+        }),
+        prisma.connection.findFirst({
+          where: {
+            status: 'ACTIVE',
+            OR: [
+              { userA: viewerId, userB: photo.userId },
+              { userA: photo.userId, userB: viewerId },
+            ],
+          },
+          select: { id: true },
+        }),
+        prisma.user.findUnique({ where: { id: viewerId }, select: { isDemo: true } }),
+        prisma.user.findUnique({ where: { id: photo.userId }, select: { isDemo: true } }),
+      ]);
+
+      if (blocked) {
+        throw new ForbiddenError('You do not have permission to view this photo.');
+      }
+      if (viewerUser?.isDemo && !ownerUser?.isDemo) {
+        throw new ForbiddenError('You do not have permission to view this photo.');
+      }
+
+      isConnected = Boolean(connection);
+
       if (photo.status !== 'approved') {
         throw new ForbiddenError('This photo is not available for viewing.');
       }
@@ -306,7 +363,12 @@ export class PhotoService {
       }
     }
 
-    const key = thumb === '1' ? photo.thumbnailKey : photo.storageKey;
+    const key =
+      thumb === '1'
+        ? photo.thumbnailKey
+        : thumb === 'card' && photo.cardKey
+          ? photo.cardKey
+          : photo.storageKey;
     let buffer: Buffer;
     try {
       buffer = await storageService.getObject(key);

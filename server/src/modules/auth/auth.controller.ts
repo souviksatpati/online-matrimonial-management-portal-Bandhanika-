@@ -314,7 +314,7 @@ export class AuthController {
       success: true,
       data: {
         googleEnabled: googleOAuthService.isConfigured(),
-        devLoginEnabled: googleOAuthService.isDevLoginEnabled(),
+        demoLoginEnabled: googleOAuthService.isDemoLoginEnabled(),
       },
     });
   }
@@ -388,32 +388,35 @@ export class AuthController {
     }
   }
 
-  // 19. Dev-Only User Picker (GET /api/auth/dev-users)
-  async getDevUsers(_req: Request, res: Response, next: NextFunction) {
+  // 19. Demo Accounts Picker (GET /api/auth/demo-accounts)
+  async getDemoAccounts(_req: Request, res: Response, next: NextFunction) {
     try {
-      const users = await googleOAuthService.listDevUsers();
-      res.json({ success: true, data: users });
+      const data = await googleOAuthService.listDemoAccounts();
+      res.json({ success: true, data });
     } catch (error) {
       next(error);
     }
   }
 
-  // 20. Dev-Only Login (POST /api/auth/dev-login)
-  async devLogin(req: Request, res: Response, next: NextFunction) {
+  // 20. Demo Credentials Login (POST /api/auth/demo-login)
+  async demoLogin(req: Request, res: Response, next: NextFunction) {
     try {
-      const { target, termsAccepted, privacyAccepted } = req.body as {
-        target?: string;
+      const { email, password, termsAccepted, privacyAccepted } = req.body as {
+        email?: string;
+        password?: string;
         termsAccepted?: boolean;
         privacyAccepted?: boolean;
       };
       const deviceInfo = getDeviceInfo(req);
-      const result = await googleOAuthService.devLogin(
-        target || '',
-        Boolean(termsAccepted && privacyAccepted),
+      const result = await googleOAuthService.demoLogin({
+        email: email || '',
+        password: password || '',
+        termsAccepted: Boolean(termsAccepted),
+        privacyAccepted: Boolean(privacyAccepted),
         deviceInfo,
-        req.ip || req.socket.remoteAddress,
-        req.get('user-agent')
-      );
+        ipAddress: req.ip || req.socket.remoteAddress,
+        userAgent: req.get('user-agent'),
+      });
 
       res.cookie(CONSTANTS.SESSION_COOKIE_NAME, result.sessionToken, getSessionCookieOptions());
       res.json({

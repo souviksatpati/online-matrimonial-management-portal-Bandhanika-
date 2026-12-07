@@ -78,6 +78,29 @@ async function seedAdminRolesAndSuperAdmin() {
   console.log(`  Email:    ${admin.email}`);
   console.log(`  Password: [HIDDEN] (Set via ADMIN_SEED_PASSWORD or default development password)`);
   console.log(`  Role:     ${superRole.name}\n`);
+
+  // 3. Seed Demo Super Admin if DEMO_ADMIN_PASSWORD is configured
+  const demoAdminPassword = process.env.DEMO_ADMIN_PASSWORD;
+  if (demoAdminPassword) {
+    const demoHash = await adminAuthService.hashPassword(demoAdminPassword);
+    await prisma.adminUser.upsert({
+      where: { email: 'demo.admin@bandhanika.com' },
+      create: {
+        email: 'demo.admin@bandhanika.com',
+        fullName: 'Demo Super Admin',
+        passwordHash: demoHash,
+        roleId: superRole.id,
+        isActive: true,
+        totpEnabled: false,
+      },
+      update: {
+        passwordHash: demoHash,
+        isActive: true,
+        roleId: superRole.id,
+      },
+    });
+    console.log('✓ Demo Super Admin (demo.admin@bandhanika.com) created / updated.');
+  }
 }
 
 seedAdminRolesAndSuperAdmin()

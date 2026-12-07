@@ -5,7 +5,7 @@ import { Search, SlidersHorizontal, RotateCcw, BookmarkPlus, Trash2, X } from 'l
 import { Sheet } from '../../components/ui/Sheet.js';
 
 const DEFAULT_FILTERS: SearchFilters = {
-  gender: 'any',
+  gender: 'default',
   ageMin: 21,
   ageMax: 35,
   maritalStatus: '',
@@ -419,9 +419,11 @@ export const SearchPage: React.FC = () => {
               ))}
             </div>
           )}
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-600">
-            <span>Showing {items.length} of {total} active profiles</span>
-          </div>
+          {!loading && !error && (
+            <div className="flex items-center justify-between text-xs font-semibold text-slate-600">
+              <span>Showing {items.length} of {total} active profiles</span>
+            </div>
+          )}
 
           {loading ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
@@ -430,7 +432,16 @@ export const SearchPage: React.FC = () => {
               ))}
             </div>
           ) : error ? (
-            <div className="p-6 rounded-2xl bg-rose-50 border border-rose-200 text-sm text-rose-800">{error}</div>
+            <div className="p-6 rounded-2xl bg-rose-50 border border-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="text-sm text-rose-800 font-medium">{error}</div>
+              <button
+                type="button"
+                onClick={() => runSearch(filters)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#C81E3D] text-white text-xs font-bold hover:bg-[#A61731] self-start sm:self-auto"
+              >
+                Retry
+              </button>
+            </div>
           ) : items.length === 0 ? (
             <div className="p-12 text-center bg-white rounded-2xl border border-slate-200 space-y-2">
               <p className="text-base font-bold text-slate-800">No profiles matched your filters</p>

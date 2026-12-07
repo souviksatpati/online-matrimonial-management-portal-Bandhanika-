@@ -3,6 +3,11 @@ import { REFERENCE_DATA, COUNTRIES, INDIAN_LOCATIONS } from './reference.data.js
 
 export const referenceRouter = Router();
 
+referenceRouter.use((_req, res, next) => {
+  res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=3600');
+  next();
+});
+
 /**
  * GET /api/reference-data
  * Optional ?category=religions|motherTongues|educationLevels|occupationSectors|employmentTypes|incomeRanges|residenceTypes

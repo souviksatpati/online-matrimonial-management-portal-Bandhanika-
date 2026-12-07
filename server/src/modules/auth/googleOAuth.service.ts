@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../../services/prisma.js';
 import { config } from '../../config/index.js';
 import { CONSTANTS } from '../../config/constants.js';
-import { hashPassword } from '../../utils/password.js';
+import { hashPassword, verifyPassword } from '../../utils/password.js';
 import { generateMatrimonyId } from '../../utils/matrimonyId.js';
 import { hashSha256 } from '../../utils/crypto.js';
 import { sessionService, DeviceInfo } from '../session/session.service.js';
@@ -12,6 +12,7 @@ import {
   UnauthorizedError,
   AppError,
   ForbiddenError,
+  NotFoundError,
 } from '../../utils/errors.js';
 
 export const GOOGLE_OAUTH_COOKIE = 'bandhanika_google_oauth';
@@ -59,8 +60,12 @@ export class GoogleOAuthService {
     return Boolean(config.GOOGLE_CLIENT_ID && config.GOOGLE_CLIENT_SECRET);
   }
 
-  isDevLoginEnabled(): boolean {
-    return config.NODE_ENV === 'development' && config.ENABLE_DEV_LOGIN === true;
+  isDemoLoginEnabled(): boolean {
+    return config.DEMO_LOGIN_ENABLED === true && Boolean(config.DEMO_SHARED_PASSWORD);
+  }
+
+  getAdminRedirectUri(): string {
+    return this.getRedirectUri().replace('/api/auth/google/callback', '/api/admin/auth/google/callback');
   }
 
   private signPayload(payload: object): string {
@@ -97,7 +102,10 @@ export class GoogleOAuthService {
     }
   }
 
-  createAuthorizationRequest(consentAccepted: boolean): { authUrl: string; stateCookieValue: string } {
+  createAuthorizationRequest(
+    consentAccepted: boolean,
+    redirectUriOverride?: string
+  ): { authUrl: string; stateCookieValue: string } {
     if (!this.isConfigured()) {
       throw new AppError('Google Sign-In is not configured on this server', 503, 'GOOGLE_NOT_CONFIGURED');
     }
@@ -120,7 +128,7 @@ export class GoogleOAuthService {
 
     const params = new URLSearchParams({
       client_id: config.GOOGLE_CLIENT_ID,
-      redirect_uri: this.getRedirectUri(),
+      redirect_uri: redirectUriOverride || this.getRedirectUri(),
       response_type: 'code',
       scope: 'openid email profile',
       state,
@@ -209,7 +217,8 @@ export class GoogleOAuthService {
   async exchangeCodeForUserInfo(
     code: string,
     state: string,
-    stateCookie?: string
+    stateCookie?: string,
+    redirectUriOverride?: string
   ): Promise<{ userInfo: GoogleUserInfo; consentAccepted: boolean }> {
     const saved = this.verifySignedPayload<SignedStatePayload>(stateCookie);
     if (!saved || saved.state !== state) {
@@ -223,7 +232,7 @@ export class GoogleOAuthService {
         code,
         client_id: config.GOOGLE_CLIENT_ID,
         client_secret: config.GOOGLE_CLIENT_SECRET,
-        redirect_uri: this.getRedirectUri(),
+        redirect_uri: redirectUriOverride || this.getRedirectUri(),
         grant_type: 'authorization_code',
         code_verifier: saved.codeVerifier,
       }),
@@ -388,11 +397,11 @@ export class GoogleOAuthService {
     };
   }
 
-  // ─── Development-Only Login Helper ──────────────────────────────────────────
+  // ─── Demo Credentials Login Helper ──────────────────────────────────────────
 
-  async listDevUsers() {
-    if (!this.isDevLoginEnabled()) {
-      throw new ForbiddenError('Development login is disabled.');
+  async listDemoAccounts() {
+    if (!this.isDemoLoginEnabled()) {
+      throw new NotFoundError('Demo login is not enabled.');
     }
 
     const demoUsers = await prisma.$queryRaw<
@@ -401,77 +410,69 @@ export class GoogleOAuthService {
       SELECT id, full_name, email, gender, matrimony_id
       FROM users
       WHERE is_demo = true
-      ORDER BY gender ASC, full_name ASC
+      ORDER BY gender ASC NULLS LAST, full_name ASC
     `;
 
-    return [
-      ...demoUsers.map((u: { id: string; full_name: string; email: string; gender: string | null; matrimony_id: string }) => ({
+    return {
+      accounts: demoUsers.map((u: { id: string; full_name: string; email: string; gender: string | null; matrimony_id: string }) => ({
         id: u.id,
         fullName: u.full_name,
         email: u.email,
         gender: u.gender,
         matrimonyId: u.matrimony_id,
-        isNew: false,
       })),
-      {
-        id: 'blank_new_user',
-        fullName: 'Blank New User (Test First-Time Onboarding)',
-        email: 'new-dev-user@example.com',
-        gender: null,
-        matrimonyId: 'NEW',
-        isNew: true,
-      },
-    ];
+      demoPassword: config.DEMO_SHARED_PASSWORD,
+    };
   }
 
-  async devLogin(
-    target: string,
-    consentAccepted: boolean,
-    deviceInfo: DeviceInfo,
-    ipAddress?: string,
-    userAgent?: string
-  ) {
-    if (!this.isDevLoginEnabled()) {
-      throw new ForbiddenError('Development login is disabled.');
+  async demoLogin(params: {
+    email: string;
+    password: string;
+    termsAccepted: boolean;
+    privacyAccepted: boolean;
+    deviceInfo: DeviceInfo;
+    ipAddress?: string;
+    userAgent?: string;
+  }) {
+    if (!this.isDemoLoginEnabled()) {
+      throw new NotFoundError('Demo login is not enabled.');
     }
-    if (!consentAccepted) {
+    if (!params.termsAccepted || !params.privacyAccepted) {
       throw new BadRequestError('Please tick both consent checkboxes before signing in.');
     }
 
-    if (target === 'blank_new_user') {
-      const uniqueSuffix = `${Date.now().toString().slice(-6)}${crypto.randomBytes(2).toString('hex')}`;
-      const result = await this.handleGoogleUser(
-        {
-          sub: `dev_blank_${uniqueSuffix}`,
-          email: `dev_new_${uniqueSuffix}@example.com`,
-          email_verified: true,
-          name: 'New Dev Applicant',
-        },
-        deviceInfo,
-        { consentAccepted: true, ipAddress, userAgent }
-      );
-      if (result.status !== 'LOGGED_IN') {
-        throw new ForbiddenError('Account restricted');
-      }
-      return result;
+    const normalizedEmail = params.email.trim().toLowerCase();
+    if (!normalizedEmail || !params.password) {
+      throw new UnauthorizedError('Please enter both demo email and password.');
     }
 
-    const demoUsers = await prisma.$queryRaw<{ id: string }[]>`
-      SELECT id FROM users WHERE id = ${target} AND is_demo = true LIMIT 1
-    `;
-    if (!demoUsers[0]) {
-      throw new UnauthorizedError('Selected demo user was not found.');
+    const user = await prisma.user.findFirst({
+      where: { email: normalizedEmail, isDemo: true },
+    });
+
+    if (!user || !user.passwordHash) {
+      throw new UnauthorizedError('Invalid demo email or password.');
     }
 
-    const user = await prisma.user.findUnique({ where: { id: demoUsers[0].id } });
-    if (!user) throw new UnauthorizedError('Demo user not found.');
+    if (
+      user.accountStatus === CONSTANTS.ACCOUNT_STATUS.SUSPENDED ||
+      user.accountStatus === CONSTANTS.ACCOUNT_STATUS.BANNED ||
+      user.accountStatus === CONSTANTS.ACCOUNT_STATUS.DEACTIVATED
+    ) {
+      throw new ForbiddenError('This demo account is currently suspended or deactivated.');
+    }
+
+    const validPassword = await verifyPassword(user.passwordHash, params.password);
+    if (!validPassword) {
+      throw new UnauthorizedError('Invalid demo email or password.');
+    }
 
     await prisma.user.update({
       where: { id: user.id },
       data: { lastLoginAt: new Date() },
     });
 
-    const session = await sessionService.createSession(user.id, deviceInfo);
+    const session = await sessionService.createSession(user.id, params.deviceInfo);
     return {
       status: 'LOGGED_IN' as const,
       isNewUser: false,

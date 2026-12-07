@@ -22,6 +22,7 @@ export const ProfileWizard: React.FC<Props> = ({ initialStep, onMinimise }) => {
     loading,
     saving,
     lastSaved,
+    saveError,
     errors,
     completedSteps,
     updateField,
@@ -156,53 +157,73 @@ export const ProfileWizard: React.FC<Props> = ({ initialStep, onMinimise }) => {
       </div>
 
       {/* ─── Sticky Footer Controls ──────────────────────────────────── */}
-      <div className="shrink-0 border-t border-amber-100/80 bg-[#FFFDF9]/95 p-3 sm:p-4 pb-safe flex flex-col sm:flex-row items-center justify-between gap-2.5 sm:gap-3">
-        {/* Autosave Status Indicator */}
-        <div className="flex items-center gap-2 text-xs text-slate-500 order-2 sm:order-1">
-          {saving ? (
-            <span className="flex items-center gap-1.5 text-amber-600 font-medium">
-              <Clock className="w-3.5 h-3.5 animate-spin" /> Autosaving changes...
-            </span>
-          ) : lastSaved ? (
-            <span className="flex items-center gap-1.5 text-emerald-600 font-medium">
-              <CheckCircle2 className="w-3.5 h-3.5" /> Draft saved ({lastSaved.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})
-            </span>
-          ) : null}
-        </div>
+      <div className="shrink-0 border-t border-amber-100/80 bg-[#FFFDF9]/95 p-3 sm:p-4 pb-safe space-y-2">
+        {saveError && (
+          <div className="px-3 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700">
+            {saveError}
+          </div>
+        )}
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5 sm:gap-3">
+          {/* Autosave Status Indicator */}
+          <div className="flex items-center gap-2 text-xs text-slate-500 order-2 sm:order-1">
+            {saving ? (
+              <span className="flex items-center gap-1.5 text-amber-600 font-medium">
+                <Clock className="w-3.5 h-3.5 animate-spin" /> Saving...
+              </span>
+            ) : lastSaved ? (
+              <span className="flex items-center gap-1.5 text-emerald-600 font-medium">
+                <CheckCircle2 className="w-3.5 h-3.5" />{' '}
+                {draft.profileStatus === 'ACTIVE' ? 'Last updated' : 'Saved'}{' '}
+                {lastSaved.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+              </span>
+            ) : null}
+          </div>
 
-        {/* Navigation Buttons */}
-        <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end order-1 sm:order-2">
-          {draft.currentStep > 1 && (
+          {/* Navigation Buttons */}
+          <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end order-1 sm:order-2">
+            {draft.currentStep > 1 && (
+              <button
+                type="button"
+                onClick={prevStep}
+                className="min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 transition flex items-center justify-center gap-1.5"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Back</span>
+              </button>
+            )}
+
             <button
               type="button"
-              onClick={prevStep}
-              className="min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 transition flex items-center justify-center gap-1.5"
+              onClick={saveNow}
+              disabled={saving}
+              className="min-h-[44px] px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs sm:text-sm font-semibold text-slate-700 transition flex items-center justify-center gap-1.5"
             >
-              <ArrowLeft className="w-4 h-4" />
-              <span>Back</span>
+              <Save className="w-4 h-4" />
+              <span>Save draft</span>
             </button>
-          )}
 
-          <button
-            type="button"
-            onClick={saveNow}
-            disabled={saving}
-            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs sm:text-sm font-semibold text-slate-700 transition flex items-center justify-center gap-1.5"
-          >
-            <Save className="w-4 h-4" />
-            <span>Save Draft</span>
-          </button>
-
-          {draft.currentStep < 7 ? (
-            <button
-              type="button"
-              onClick={nextStep}
-              className="min-h-[44px] flex-1 sm:flex-none px-5 py-2 rounded-xl bg-[#C81E3D] hover:bg-[#b01633] text-xs sm:text-sm font-bold text-white shadow-md shadow-rose-900/20 transition flex items-center justify-center gap-1.5"
-            >
-              <span>Next Step</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          ) : null}
+            {draft.currentStep < 7 ? (
+              <button
+                type="button"
+                onClick={nextStep}
+                disabled={saving}
+                className="min-h-[44px] flex-1 sm:flex-none px-5 py-2 rounded-xl bg-[#C81E3D] hover:bg-[#b01633] text-xs sm:text-sm font-bold text-white shadow-md shadow-rose-900/20 transition flex items-center justify-center gap-1.5 disabled:opacity-50"
+              >
+                <span>Next</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={publishProfile}
+                disabled={saving || !draft.accuracyConfirmed}
+                className="min-h-[44px] flex-1 sm:flex-none px-5 py-2 rounded-xl bg-[#C81E3D] hover:bg-[#b01633] text-xs sm:text-sm font-bold text-white shadow-md shadow-rose-900/20 transition flex items-center justify-center gap-1.5 disabled:opacity-50"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Save and confirm</span>
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

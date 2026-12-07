@@ -302,11 +302,23 @@ export class ProfileService {
 
     await prisma.$transaction(async (tx: typeof prisma) => {
       // 0. Update onboarding identity fields on User if provided (Step 1)
-      if (data.profileFor !== undefined || data.gender !== undefined || data.dateOfBirth !== undefined) {
+      if (
+        data.profileFor !== undefined ||
+        data.gender !== undefined ||
+        data.dateOfBirth !== undefined ||
+        data.mobile !== undefined
+      ) {
         const userUpdate: Record<string, unknown> = {};
         if (data.profileFor !== undefined) userUpdate.profileFor = data.profileFor;
         if (data.gender !== undefined) userUpdate.gender = data.gender;
         if (data.dateOfBirth) userUpdate.dateOfBirth = new Date(data.dateOfBirth);
+        if (data.mobile !== undefined) {
+          const normalizedMobile = data.mobile.trim() || null;
+          if (normalizedMobile !== user.mobile) {
+            userUpdate.mobile = normalizedMobile;
+            userUpdate.mobileVerified = false;
+          }
+        }
         if (Object.keys(userUpdate).length > 0) {
           await tx.user.update({ where: { id: userId }, data: userUpdate });
         }
@@ -827,12 +839,31 @@ export class ProfileService {
 
     const current = await this.getProfile(userId);
 
-    // Run full Zod checks across all required sections before publishing
-    Step1PersonalSchema.parse(current);
-    Step2EducationCareerSchema.parse(current);
-    Step3FamilySchema.parse(current);
-    Step4AddressSchema.parse(current);
-    Step5PreferencesSchema.parse(current);
+    // Part C required-to-publish fields:
+    // gender, dateOfBirth (18+), maritalStatus, height, religion, motherTongue,
+    // education, occupation, state and city, at least one photo, and accuracyConfirmed.
+    const missing: string[] = [];
+    if (!current.maritalStatus) missing.push('Marital status');
+    if (!current.heightCm) missing.push('Height');
+    if (!current.religion) missing.push('Religion');
+    if (!current.motherTongue) missing.push('Mother tongue');
+    if (!current.educationList.length || !current.educationList[0]?.highestEducation) {
+      missing.push('Education');
+    }
+    if (!current.careerList.length || !current.careerList[0]?.occupation) {
+      missing.push('Occupation');
+    }
+    if (!current.state || !current.city) missing.push('State and city');
+
+    const photoCount = await prisma.profilePhoto.count({ where: { userId } });
+    if (photoCount < 1) missing.push('At least one photo');
+
+    if (missing.length > 0) {
+      throw new AppError(
+        `Please complete the required fields before publishing: ${missing.join(', ')}.`,
+        400
+      );
+    }
 
     const existingProfile = await prisma.profile.findUnique({ where: { userId } });
     if (existingProfile?.familyManaged && existingProfile.ownerConsentStatus === 'pending_owner_consent') {

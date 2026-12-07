@@ -1,19 +1,30 @@
 import crypto from 'crypto';
 import { config } from '../../config/index.js';
 
-export interface SignedPhotoParams {
-  photoId: string;
-  viewerId: string;
-  exp: number;
-  thumb: boolean;
+export type PhotoSizeVariant = 'thumb' | 'card' | 'large';
+
+export function getHourlyRoundedExpiry(nowMs = Date.now()): number {
+  const nowSec = Math.floor(nowMs / 1000);
+  // Round up to the next hour boundary so URLs remain identical within the hour for browser caching
+  return Math.ceil((nowSec + 1) / 3600) * 3600;
 }
 
-export function signPhotoUrl(photoId: string, viewerId: string, thumb = false, ttlSeconds?: number): string {
-  const ttl = ttlSeconds ?? config.PHOTO_URL_TTL_SECONDS;
-  const exp = Math.floor(Date.now() / 1000) + ttl;
-  const payload = `${photoId}:${viewerId}:${exp}:${thumb ? '1' : '0'}`;
+export function signPhotoUrl(
+  photoId: string,
+  viewerId: string,
+  sizeOrThumb: boolean | PhotoSizeVariant = false,
+  ttlSeconds?: number
+): string {
+  const size: PhotoSizeVariant =
+    typeof sizeOrThumb === 'string' ? sizeOrThumb : sizeOrThumb ? 'thumb' : 'large';
+  const exp =
+    ttlSeconds !== undefined
+      ? Math.floor(Date.now() / 1000) + ttlSeconds
+      : getHourlyRoundedExpiry();
+  const thumbFlag = size === 'thumb' ? '1' : size === 'card' ? 'card' : '0';
+  const payload = `${photoId}:${viewerId}:${exp}:${thumbFlag}`;
   const sig = crypto.createHmac('sha256', config.PHOTO_SIGNING_SECRET).update(payload).digest('hex');
-  return `/api/photos/view/${photoId}?exp=${exp}&thumb=${thumb ? '1' : '0'}&sig=${sig}`;
+  return `/api/photos/view/${photoId}?exp=${exp}&thumb=${thumbFlag}&sig=${sig}`;
 }
 
 export function verifyPhotoSignature(
@@ -28,7 +39,7 @@ export function verifyPhotoSignature(
     return false;
   }
 
-  const thumbFlag = thumbStr === '1' ? '1' : '0';
+  const thumbFlag = thumbStr === '1' ? '1' : thumbStr === 'card' ? 'card' : '0';
   const payload = `${photoId}:${viewerId}:${exp}:${thumbFlag}`;
   const expectedSig = crypto.createHmac('sha256', config.PHOTO_SIGNING_SECRET).update(payload).digest('hex');
 

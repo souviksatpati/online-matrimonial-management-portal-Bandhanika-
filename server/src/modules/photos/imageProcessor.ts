@@ -3,7 +3,9 @@ import { AppError } from '../../utils/errors.js';
 
 export interface ProcessedImage {
   mainBuffer: Buffer;
+  cardBuffer: Buffer;
   thumbnailBuffer: Buffer;
+  blurDataUrl: string;
   width: number;
   height: number;
   phash: string;
@@ -60,18 +62,33 @@ export async function processUploadedImage(
   }
 
   // Strip EXIF/GPS by rotating per orientation without calling .withMetadata()
+  // Large (~1280px WebP)
   const mainBuffer = await sharp(rawBuffer)
     .rotate()
-    .resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true })
+    .resize({ width: 1280, height: 1280, fit: 'inside', withoutEnlargement: true })
     .webp({ quality: 85 })
     .toBuffer();
 
   const mainMeta = await sharp(mainBuffer).metadata();
 
+  // Card (~480px WebP)
+  const cardBuffer = await sharp(mainBuffer)
+    .resize({ width: 480, height: 480, fit: 'inside', withoutEnlargement: true })
+    .webp({ quality: 82 })
+    .toBuffer();
+
+  // Thumbnail (~160px WebP)
   const thumbnailBuffer = await sharp(mainBuffer)
-    .resize({ width: 320, height: 320, fit: 'inside', withoutEnlargement: true })
+    .resize({ width: 160, height: 160, fit: 'inside', withoutEnlargement: true })
     .webp({ quality: 78 })
     .toBuffer();
+
+  // Tiny blur placeholder (~20px WebP)
+  const blurBuffer = await sharp(mainBuffer)
+    .resize({ width: 20, height: 20, fit: 'inside', withoutEnlargement: true })
+    .webp({ quality: 50 })
+    .toBuffer();
+  const blurDataUrl = `data:image/webp;base64,${blurBuffer.toString('base64')}`;
 
   // Compute 64-bit difference hash (dHash) using 9x8 grayscale grid
   const { data: grayPixels } = await sharp(mainBuffer)
@@ -97,7 +114,9 @@ export async function processUploadedImage(
 
   return {
     mainBuffer,
+    cardBuffer,
     thumbnailBuffer,
+    blurDataUrl,
     width: mainMeta.width || width,
     height: mainMeta.height || height,
     phash,

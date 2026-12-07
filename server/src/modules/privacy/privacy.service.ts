@@ -3,6 +3,7 @@ import { BadRequestError, NotFoundError } from '../../utils/errors.js';
 
 export interface PrivacyUpdateInput {
   profileVisibility?: 'everyone' | 'connections' | 'hidden';
+  nameDisplay?: 'first_last_initial' | 'full_name' | 'first_name_only';
   whoCanSendInterests?: 'all' | 'verified_only' | 'must_haves_only' | 'with_photo_only';
   firstMessageControl?: 'either' | 'initiator_only' | 'recipient_only';
   pauseInterests?: boolean;
@@ -51,6 +52,7 @@ export class PrivacyService {
         where: { userId },
         data: {
           ...(input.profileVisibility && { profileVisibility: input.profileVisibility }),
+          ...(input.nameDisplay && { nameDisplay: input.nameDisplay }),
           ...(input.whoCanSendInterests && { whoCanSendInterests: input.whoCanSendInterests }),
           ...(input.firstMessageControl && { firstMessageControl: input.firstMessageControl }),
           ...(typeof input.pauseInterests === 'boolean' && { pauseInterests: input.pauseInterests }),

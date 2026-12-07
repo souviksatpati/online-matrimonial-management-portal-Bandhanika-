@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { adminService } from '../../services/adminService.js';
+import { api } from '../../services/api.js';
 import { ResponsiveTable } from '../../components/ui/ResponsiveTable.js';
 
 export const AdminUsersPage: React.FC = () => {
@@ -10,7 +11,7 @@ export const AdminUsersPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [actionModalOpen, setActionModalOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<any | null>(null);
-  const [actionType, setActionType] = useState<'hide' | 'suspend' | 'restore' | 'ban'>('hide');
+  const [actionType, setActionType] = useState<'hide' | 'suspend' | 'restore' | 'ban' | 'delete'>('hide');
   const [reason, setReason] = useState('');
   const [suspendDays, setSuspendDays] = useState(7);
   const [secondaryAdminId, setSecondaryAdminId] = useState('');
@@ -38,7 +39,7 @@ export const AdminUsersPage: React.FC = () => {
     loadUsers();
   };
 
-  const openActionModal = (user: any, type: 'hide' | 'suspend' | 'restore' | 'ban') => {
+  const openActionModal = (user: any, type: 'hide' | 'suspend' | 'restore' | 'ban' | 'delete') => {
     setSelectedUser(user);
     setActionType(type);
     setReason('');
@@ -65,6 +66,9 @@ export const AdminUsersPage: React.FC = () => {
         }
         await adminService.banUser(selectedUser.id, secondaryAdminId.trim(), reason);
         setFeedbackMsg({ type: 'success', text: `User ${selectedUser.fullName} permanently banned.` });
+      } else if (actionType === 'delete') {
+        await api.delete(`/admin/users/${selectedUser.id}`, { data: { reason } });
+        setFeedbackMsg({ type: 'success', text: `User ${selectedUser.fullName} deleted.` });
       }
       setActionModalOpen(false);
       loadUsers();
@@ -223,6 +227,12 @@ export const AdminUsersPage: React.FC = () => {
                       className="min-h-[36px] px-2.5 py-1 bg-rose-900 hover:bg-rose-800 text-rose-100 rounded font-medium"
                     >
                       Ban
+                    </button>
+                    <button
+                      onClick={() => openActionModal(u, 'delete')}
+                      className="min-h-[36px] px-2.5 py-1 bg-slate-950 hover:bg-rose-950 text-rose-300 rounded font-medium border border-rose-900/60"
+                    >
+                      Delete
                     </button>
                   </div>
                 ),

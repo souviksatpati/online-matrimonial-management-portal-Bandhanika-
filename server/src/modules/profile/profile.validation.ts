@@ -372,6 +372,14 @@ export const PartialProfileDraftSchema = z
     currentStep: z.number().int().min(1).max(7).optional(),
     profileFor: z.enum(['self', 'parent', 'guardian', 'sibling', 'relative', 'other']).optional(),
     gender: z.enum(['male', 'female', 'other']).optional(),
+    mobile: z
+      .string()
+      .trim()
+      .optional()
+      .refine(
+        (val) => !val || /^\+[1-9]\d{7,14}$/.test(val),
+        'Please enter a valid mobile number with country code (e.g. +919876543210)'
+      ),
     dateOfBirth: z
       .string()
       .optional()

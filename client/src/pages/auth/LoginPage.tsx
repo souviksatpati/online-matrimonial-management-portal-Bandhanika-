@@ -31,6 +31,14 @@ export const LoginPage: React.FC = () => {
 
         <SignInCard />
       </div>
+      <div className="mt-4 text-center">
+        <Link
+          to="/admin/login"
+          className="text-xs text-slate-400 hover:text-slate-600 underline transition-colors"
+        >
+          Admin portal
+        </Link>
+      </div>
     </div>
   );
 };

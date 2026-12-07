@@ -149,33 +149,26 @@ describe('Part B: Google-Only Sign-In, Consent Enforcement & Step-1 Mobile OTP',
     expect(otpReq.body.data.devOtp).toBeUndefined();
   });
 
-  it('refuses /api/auth/dev-users and /api/auth/dev-login when ENABLE_DEV_LOGIN is false or NODE_ENV is production', async () => {
-    const prevDevLogin = config.ENABLE_DEV_LOGIN;
-    const prevNodeEnv = config.NODE_ENV;
+  it('returns 404 for /api/auth/demo-accounts, /api/auth/demo-login and /api/admin/auth/demo-login when DEMO_LOGIN_ENABLED is false', async () => {
+    const prevDemoLogin = config.DEMO_LOGIN_ENABLED;
     try {
-      config.ENABLE_DEV_LOGIN = false;
-      const usersDisabledRes = await request(app).get('/api/auth/dev-users');
-      expect(usersDisabledRes.status).toBeGreaterThanOrEqual(400);
+      config.DEMO_LOGIN_ENABLED = false;
+      const usersDisabledRes = await request(app).get('/api/auth/demo-accounts');
+      expect(usersDisabledRes.status).toBe(404);
 
       const loginDisabledRes = await request(app)
-        .post('/api/auth/dev-login')
+        .post('/api/auth/demo-login')
         .set('x-skip-csrf-for-test', 'true')
-        .send({ target: 'blank_new_user', termsAccepted: true, privacyAccepted: true });
-      expect(loginDisabledRes.status).toBeGreaterThanOrEqual(400);
+        .send({ email: 'demo.new@example.com', password: 'wrong', termsAccepted: true, privacyAccepted: true });
+      expect(loginDisabledRes.status).toBe(404);
 
-      config.ENABLE_DEV_LOGIN = true;
-      config.NODE_ENV = 'production';
-      const usersProdRes = await request(app).get('/api/auth/dev-users');
-      expect(usersProdRes.status).toBeGreaterThanOrEqual(400);
-
-      const loginProdRes = await request(app)
-        .post('/api/auth/dev-login')
+      const adminDemoDisabledRes = await request(app)
+        .post('/api/admin/auth/demo-login')
         .set('x-skip-csrf-for-test', 'true')
-        .send({ target: 'blank_new_user', termsAccepted: true, privacyAccepted: true });
-      expect(loginProdRes.status).toBeGreaterThanOrEqual(400);
+        .send({ email: 'demo.admin@bandhanika.com', password: 'wrong' });
+      expect(adminDemoDisabledRes.status).toBe(404);
     } finally {
-      config.ENABLE_DEV_LOGIN = prevDevLogin;
-      config.NODE_ENV = prevNodeEnv;
+      config.DEMO_LOGIN_ENABLED = prevDemoLogin;
     }
   });
 

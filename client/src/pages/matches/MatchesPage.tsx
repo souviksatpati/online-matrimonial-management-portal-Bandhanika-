@@ -3,10 +3,10 @@ import { discoveryService, MatchResult, SearchCard } from '../../services/discov
 import { ProfileCard } from '../../components/discovery/ProfileCard.js';
 import { Sparkles, Info, RefreshCw } from 'lucide-react';
 
-type TabKey = 'daily' | 'recommended' | 'mutual' | 'verified' | 'recently_joined' | 'recently_active';
+type TabKey = 'recommended' | 'mutual' | 'verified' | 'recently_joined' | 'recently_active';
 
 export const MatchesPage: React.FC = () => {
-  const [tab, setTab] = useState<TabKey>('daily');
+  const [tab, setTab] = useState<TabKey>('recommended');
   const [matches, setMatches] = useState<MatchResult[]>([]);
   const [listCards, setListCards] = useState<SearchCard[]>([]);
   const [shortlistedIds, setShortlistedIds] = useState<Set<string>>(new Set());
@@ -20,7 +20,7 @@ export const MatchesPage: React.FC = () => {
       const [sl] = await Promise.all([discoveryService.getShortlists().catch(() => [])]);
       setShortlistedIds(new Set(sl.map((s) => s.profile.userId)));
 
-      if (tab === 'daily' || tab === 'recommended' || tab === 'mutual') {
+      if (tab === 'recommended' || tab === 'mutual') {
         const res = await discoveryService.getMatches(tab);
         setMatches(res);
         setListCards([]);
@@ -61,7 +61,6 @@ export const MatchesPage: React.FC = () => {
   };
 
   const tabs: Array<{ key: TabKey; label: string }> = [
-    { key: 'daily', label: 'Daily Picks' },
     { key: 'recommended', label: 'Recommended' },
     { key: 'mutual', label: 'Mutual Matches' },
     { key: 'verified', label: 'Verified' },
@@ -69,7 +68,7 @@ export const MatchesPage: React.FC = () => {
     { key: 'recently_active', label: 'Recently Active' },
   ];
 
-  const isMatchTab = tab === 'daily' || tab === 'recommended' || tab === 'mutual';
+  const isMatchTab = tab === 'recommended' || tab === 'mutual';
   const count = isMatchTab ? matches.length : listCards.length;
 
   return (
@@ -78,7 +77,7 @@ export const MatchesPage: React.FC = () => {
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900 flex items-center gap-2">
             <Sparkles className="w-6 h-6 text-[#C81E3D]" />
-            <span>Recommended Matches</span>
+            <span>Your Matches</span>
           </h1>
           <p className="text-xs sm:text-sm text-slate-600 mt-1 flex items-center gap-1.5">
             <Info className="w-4 h-4 text-slate-400 shrink-0" />
@@ -123,7 +122,17 @@ export const MatchesPage: React.FC = () => {
           ))}
         </div>
       ) : error ? (
-        <div className="p-6 rounded-2xl bg-rose-50 border border-rose-200 text-sm text-rose-800">{error}</div>
+        <div className="p-6 rounded-2xl bg-rose-50 border border-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="text-sm text-rose-800 font-medium">{error}</div>
+          <button
+            type="button"
+            onClick={loadData}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#C81E3D] text-white text-xs font-bold hover:bg-[#A61731] self-start sm:self-auto"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            Retry
+          </button>
+        </div>
       ) : count === 0 ? (
         <div className="p-12 text-center bg-white rounded-2xl border border-slate-200 space-y-2">
           <p className="text-base font-bold text-slate-800">No matching profiles found in this view yet</p>

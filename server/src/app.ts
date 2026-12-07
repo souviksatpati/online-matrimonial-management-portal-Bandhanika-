@@ -2,6 +2,7 @@ import express, { Express, Request, Response } from 'express';
 import cookieParser from 'cookie-parser';
 import { CONSTANTS } from './config/constants.js';
 import { helmetMiddleware, corsMiddleware } from './middleware/security.js';
+import { gzipCompression } from './middleware/compression.js';
 import { requestLogger } from './middleware/requestLogger.js';
 import { csrfProtection } from './middleware/csrf.js';
 import { apiRateLimiter } from './middleware/rateLimiter.js';
@@ -15,6 +16,7 @@ import { matchesRouter } from './modules/matches/matches.router.js';
 import { shortlistRouter } from './modules/shortlist/shortlist.router.js';
 import { interestRouter } from './modules/interests/interest.router.js';
 import { connectionRouter, contactRequestRouter } from './modules/connections/connection.router.js';
+import { chatRouter } from './modules/chat/chat.router.js';
 import { notificationsRouter } from './modules/notifications/notifications.router.js';
 import { adminRouter, publicSupportRouter, publicCmsRouter } from './modules/admin/admin.router.js';
 import { verificationRouter } from './modules/verification/verification.router.js';
@@ -39,9 +41,10 @@ export const createApp = (): Express => {
   // 1. Trust proxy if behind reverse proxy
   app.set('trust proxy', 1);
 
-  // 2. Security Headers (Helmet) & CORS
+  // 2. Security Headers (Helmet), CORS & Gzip Compression
   app.use(helmetMiddleware);
   app.use(corsMiddleware);
+  app.use(gzipCompression);
 
   // 3. Body parsers with safe payload limits
   app.use(express.json({ limit: '1mb' }));
@@ -120,6 +123,7 @@ export const createApp = (): Express => {
   app.use('/api/photo-access', photoAccessRouter);
   app.use('/api/interests', interestRouter);
   app.use('/api/connections', connectionRouter);
+  app.use('/api/chat', chatRouter);
   app.use('/api/contact-requests', contactRequestRouter);
   app.use('/api', channelRouter);
   app.use('/api/notifications', notificationsRouter);

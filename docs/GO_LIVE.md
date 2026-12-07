@@ -1,5 +1,7 @@
 # Bandhanika Go-Live Checklist
 
+> **CRITICAL:** Turn demo login OFF (`DEMO_LOGIN_ENABLED=false`) before real users join.
+
 Complete every item below before opening Bandhanika to the public.
 
 ---
@@ -22,7 +24,7 @@ Complete every item below before opening Bandhanika to the public.
 
 ## 4. Storage, Verification & Security
 - [ ] **Private S3/R2 Bucket:** Configure `STORAGE_PROVIDER=s3` with private bucket (Block Public Access ON, CORS restricted).
-- [ ] **Photo & Identity Verification Providers:** Connect real automated photo moderation scanner (`PHOTO_SCANNER_PROVIDER`) and verification workflow (`VERIFICATION_PROVIDER`).
+- [ ] **Photo & Identity Verification Providers:** Connect real automated photo moderation scanner (`PHOTO_SCANNER_PROVIDER`), review `AUTO_APPROVE_PHOTOS` (currently `true` for testing — set `false` or enable automated moderation before launch), and configure verification workflow (`VERIFICATION_PROVIDER`).
 - [ ] **Strong Secrets:** Replace all `dev_*` / `dev_only_*` secrets with 64-char random values.
 - [ ] **Admin 2FA:** Set `ADMIN_TOTP_ENFORCED=true` and verify every admin account has TOTP 2FA enrolled.
 - [ ] **Automated Backups:** Schedule daily `pg_dump` backups (see `scripts/backup.ps1`) and test restore at least once on staging.

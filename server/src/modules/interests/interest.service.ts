@@ -84,10 +84,18 @@ export class InterestService {
       throw new AppError('You cannot express interest in your own profile.', 400);
     }
 
-    // 1. Check blocks & hidden-from rules
+    // 1. Check blocks, hidden-from rules & demo isolation
     const excluded = await getExcludedUserIds(senderId);
     if (excluded.has(recipientId)) {
       throw new ForbiddenError('You cannot send an interest to this profile.');
+    }
+
+    const [senderUser, recipientUser] = await Promise.all([
+      prisma.user.findUnique({ where: { id: senderId }, select: { isDemo: true } }),
+      prisma.user.findUnique({ where: { id: recipientId }, select: { isDemo: true } }),
+    ]);
+    if (senderUser && recipientUser && senderUser.isDemo !== recipientUser.isDemo) {
+      throw new ForbiddenError('Demo accounts can only interact with other demo accounts.');
     }
 
     // 2. Validate both accounts and profiles are ACTIVE

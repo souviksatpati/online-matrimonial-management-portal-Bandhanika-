@@ -1,15 +1,61 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { adminService } from '../../services/adminService.js';
+import { api } from '../../services/api.js';
+
+const ADMIN_OAUTH_ERRORS: Record<string, string> = {
+  not_an_admin: 'Not an admin account',
+  google_not_configured: 'Google Sign-In is not configured on this server.',
+  google_cancelled: 'Google Sign-In was cancelled.',
+  google_invalid_request: 'Invalid Google Sign-In response. Please try again.',
+  google_auth_failed: 'Could not verify your Google account.',
+};
 
 export const AdminLoginPage: React.FC = () => {
+  const [searchParams] = useSearchParams();
   const [email, setEmail] = useState('admin@bandhanika.com');
   const [password, setPassword] = useState('');
   const [totpCode, setTotpCode] = useState('');
   const [showTotpField, setShowTotpField] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  const [demoEnabled, setDemoEnabled] = useState(false);
+  const [demoExpanded, setDemoExpanded] = useState(false);
+  const [demoAdminEmail, setDemoAdminEmail] = useState('');
+  const [demoAdminPassword, setDemoAdminPassword] = useState('');
+  const [demoEmailInput, setDemoEmailInput] = useState('');
+  const [demoPasswordInput, setDemoPasswordInput] = useState('');
+
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const errKey = searchParams.get('error');
+    if (errKey && ADMIN_OAUTH_ERRORS[errKey]) {
+      setError(ADMIN_OAUTH_ERRORS[errKey]);
+    }
+  }, [searchParams]);
+
+  useEffect(() => {
+    let active = true;
+    api
+      .get('/admin/auth/config')
+      .then((res) => {
+        if (!active) return;
+        const data = res.data?.data;
+        if (data?.demoLoginEnabled) {
+          setDemoEnabled(true);
+          setDemoAdminEmail(data.demoAdminEmail || 'demo.admin@bandhanika.com');
+          setDemoAdminPassword(data.demoAdminPassword || '');
+        }
+      })
+      .catch(() => {
+        if (active) setDemoEnabled(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -25,6 +71,23 @@ export const AdminLoginPage: React.FC = () => {
         setShowTotpField(true);
       }
       setError(msg);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDemoAdminSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+    try {
+      await api.post('/admin/auth/demo-login', {
+        email: demoEmailInput,
+        password: demoPasswordInput,
+      });
+      navigate('/admin/dashboard');
+    } catch (err: any) {
+      setError(err?.response?.data?.error?.message || 'Invalid demo admin credentials');
     } finally {
       setLoading(false);
     }
@@ -51,6 +114,40 @@ export const AdminLoginPage: React.FC = () => {
             {error}
           </div>
         )}
+
+        <button
+          type="button"
+          onClick={() => {
+            window.location.href = '/api/admin/auth/google';
+          }}
+          className="w-full mb-4 py-2.5 px-4 rounded-lg bg-white hover:bg-slate-100 text-slate-900 font-medium text-sm flex items-center justify-center gap-2.5 transition"
+        >
+          <svg className="w-[18px] h-[18px] shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              fill="#4285F4"
+              d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+            />
+            <path
+              fill="#34A853"
+              d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+            />
+            <path
+              fill="#FBBC05"
+              d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+            />
+            <path
+              fill="#EA4335"
+              d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+            />
+          </svg>
+          <span>Continue with Google</span>
+        </button>
+
+        <div className="relative flex items-center justify-center my-4">
+          <span className="h-px bg-slate-800 flex-1" />
+          <span className="px-3 text-xs text-slate-500">or staff credentials</span>
+          <span className="h-px bg-slate-800 flex-1" />
+        </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
@@ -110,6 +207,66 @@ export const AdminLoginPage: React.FC = () => {
             )}
           </button>
         </form>
+
+        {demoEnabled && (
+          <div className="mt-5 pt-4 border-t border-slate-800 space-y-3">
+            <div className="text-center">
+              <button
+                type="button"
+                onClick={() => setDemoExpanded((v) => !v)}
+                className="text-xs font-semibold text-amber-400 hover:text-amber-300 underline"
+              >
+                Use demo admin credentials
+              </button>
+            </div>
+
+            {demoExpanded && (
+              <div className="rounded-lg border border-amber-800/60 bg-slate-950 p-3 space-y-2.5">
+                <div className="flex items-center justify-between gap-2 text-[11px] text-amber-200">
+                  <span>Demo Super Admin (testing only)</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDemoEmailInput(demoAdminEmail);
+                      setDemoPasswordInput(demoAdminPassword);
+                    }}
+                    className="px-2 py-0.5 rounded bg-amber-900/60 hover:bg-amber-800 text-amber-200 font-semibold"
+                  >
+                    fill
+                  </button>
+                </div>
+                <div className="text-[11px] text-slate-400 font-mono">
+                  {demoAdminEmail} / {demoAdminPassword}
+                </div>
+                <form onSubmit={handleDemoAdminSubmit} className="space-y-2">
+                  <input
+                    type="email"
+                    required
+                    value={demoEmailInput}
+                    onChange={(e) => setDemoEmailInput(e.target.value)}
+                    placeholder="Demo admin email"
+                    className="w-full px-3 py-2 rounded bg-slate-900 border border-slate-700 text-xs text-white"
+                  />
+                  <input
+                    type="password"
+                    required
+                    value={demoPasswordInput}
+                    onChange={(e) => setDemoPasswordInput(e.target.value)}
+                    placeholder="Demo admin password"
+                    className="w-full px-3 py-2 rounded bg-slate-900 border border-slate-700 text-xs text-white"
+                  />
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="w-full py-2 px-3 rounded bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold"
+                  >
+                    Sign in as Demo Admin
+                  </button>
+                </form>
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="mt-6 pt-4 border-t border-slate-800 text-center">
           <p className="text-xs text-slate-500">

@@ -14,8 +14,10 @@ import {
   LogOut,
   X,
 } from 'lucide-react';
-import floralBackdropImg from '../../assets/header-floral-backdrop.png';
-import cleanForegroundImg from '../../assets/subhasis-hero.webp';
+import sou1280Avif from '../../assets/hero/sou-1280.avif';
+import souFullAvif from '../../assets/hero/sou-full.avif';
+import sou1280Webp from '../../assets/hero/sou-1280.webp';
+import souFullWebp from '../../assets/hero/sou-full.webp';
 import logoImg from '../../assets/brand/logo.png';
 import { useSeoMeta } from '../../utils/useSeoMeta.js';
 
@@ -68,7 +70,7 @@ export const LandingPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:flex-wrap items-start sm:items-center gap-y-2 gap-x-4 text-[13px] sm:text-xs text-white/95 font-semibold [text-shadow:_0_1px_4px_rgba(0,0,0,0.75)]">
         <div className="flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-          <span>Contact-verified profiles</span>
+          <span>Email-verified profiles</span>
         </div>
         <div className="flex items-center gap-2">
           <Lock className="w-4 h-4 text-rose-300 shrink-0" />
@@ -132,31 +134,35 @@ export const LandingPage: React.FC = () => {
         </div>
       )}
 
-      {/* ═══ DESKTOP & TABLET (md+) BACKGROUND + SCRIM (Unchanged) ═══ */}
+      {/* ═══ DESKTOP & TABLET (md+) BACKGROUND + SMOOTH MAROON TEXT SCRIM ═══ */}
       <div className="hidden md:block absolute inset-0 z-0 overflow-hidden pointer-events-none select-none">
-        <img
-          src={floralBackdropImg}
-          alt=""
-          fetchPriority="high"
-          className="absolute inset-0 h-full w-full object-cover object-left"
-        />
-        <img
-          src={cleanForegroundImg}
-          alt="Wedding couple ceremony"
-          fetchPriority="high"
-          className="absolute right-0 top-0 h-full w-[64%] object-cover object-[50%_14%]"
-          style={{
-            maskImage: 'linear-gradient(to right, transparent 0%, black 10%, black 100%)',
-            WebkitMaskImage: 'linear-gradient(to right, transparent 0%, black 10%, black 100%)',
-          }}
-        />
+        <picture>
+          <source
+            type="image/avif"
+            srcSet={`${sou1280Avif} 1280w, ${souFullAvif} 1344w`}
+            sizes="100vw"
+          />
+          <source
+            type="image/webp"
+            srcSet={`${sou1280Webp} 1280w, ${souFullWebp} 1344w`}
+            sizes="100vw"
+          />
+          <img
+            src={souFullWebp}
+            alt="Indian wedding couple ceremony"
+            fetchPriority="high"
+            width={1344}
+            height={756}
+            className="h-full w-full object-cover object-[72%_18%]"
+          />
+        </picture>
       </div>
 
       <div
         className="hidden md:block absolute inset-0 z-10 pointer-events-none"
         style={{
           background:
-            'linear-gradient(to right, rgba(43, 6, 18, 0.94) 0%, rgba(43, 6, 18, 0.84) 36%, rgba(43, 6, 18, 0.52) 45%, rgba(43, 6, 18, 0) 56%)',
+            'linear-gradient(to right, rgba(43, 6, 18, 0.94) 0%, rgba(43, 6, 18, 0.82) 34%, rgba(43, 6, 18, 0.42) 45%, rgba(43, 6, 18, 0) 56%)',
         }}
         aria-hidden="true"
       />
@@ -164,12 +170,26 @@ export const LandingPage: React.FC = () => {
       {/* ═══ MOBILE (< md): PHOTO ON TOP + TEXT BELOW ═══ */}
       <div className="md:hidden flex flex-col flex-1">
         <div className="relative w-full h-[46svh] min-h-[250px] max-h-[430px] overflow-hidden shrink-0">
-          <img
-            src={cleanForegroundImg}
-            alt="Indian wedding couple smiling together"
-            fetchPriority="high"
-            className="w-full h-full object-cover object-[50%_12%]"
-          />
+          <picture>
+            <source
+              type="image/avif"
+              srcSet={`${sou1280Avif} 1280w, ${souFullAvif} 1344w`}
+              sizes="100vw"
+            />
+            <source
+              type="image/webp"
+              srcSet={`${sou1280Webp} 1280w, ${souFullWebp} 1344w`}
+              sizes="100vw"
+            />
+            <img
+              src={souFullWebp}
+              alt="Indian wedding couple smiling together"
+              fetchPriority="high"
+              width={1344}
+              height={756}
+              className="w-full h-full object-cover object-[58%_16%]"
+            />
+          </picture>
           <div
             className="absolute inset-x-0 bottom-0 h-24 pointer-events-none"
             style={{

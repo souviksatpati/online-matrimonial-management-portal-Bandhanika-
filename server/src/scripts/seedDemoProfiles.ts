@@ -7,12 +7,12 @@ import sharp from 'sharp';
 import { PrismaClient } from '@prisma/client';
 import { config } from '../config/index.js';
 import { hashPassword } from '../utils/password.js';
-import { LocalPrivateStorage } from '../modules/photos/localPrivateStorage.js';
+import { storageService } from '../modules/photos/localPrivateStorage.js';
 import { processUploadedImage } from '../modules/photos/imageProcessor.js';
 import { syncSearchProfile } from '../modules/search/searchSync.service.js';
 
 const prisma = new PrismaClient();
-const storage = new LocalPrivateStorage();
+const storage = storageService;
 
 interface DemoSeedPerson {
   matrimonyId: string;
@@ -604,16 +604,20 @@ async function processAndSaveDemoPhoto(userId: string, person: DemoSeedPerson): 
   const processed = await processUploadedImage(inputBuffer);
 
   const storageKey = `photos/${userId}/demo_main.webp`;
+  const cardKey = `photos/${userId}/demo_main_card.webp`;
   const thumbnailKey = `photos/${userId}/demo_main_thumb.webp`;
 
   await storage.putObject(storageKey, processed.mainBuffer, 'image/webp');
+  await storage.putObject(cardKey, processed.cardBuffer, 'image/webp');
   await storage.putObject(thumbnailKey, processed.thumbnailBuffer, 'image/webp');
 
   const photo = await prisma.profilePhoto.create({
     data: {
       userId,
       storageKey,
+      cardKey,
       thumbnailKey,
+      blurDataUrl: processed.blurDataUrl,
       mimeType: 'image/webp',
       width: processed.width,
       height: processed.height,
@@ -645,8 +649,35 @@ export async function seedDemoProfiles() {
 
   await prisma.$connect();
 
-  const pwHash = await hashPassword('DemoOnly@2026!');
+  const sharedDemoPassword = config.DEMO_SHARED_PASSWORD || process.env.DEMO_SHARED_PASSWORD;
+  if (!sharedDemoPassword) {
+    throw new Error('DEMO_SHARED_PASSWORD must be set in server/.env before running db:seed-demo.');
+  }
+
+  const pwHash = await hashPassword(sharedDemoPassword);
   const results: Array<{ name: string; age: number; city: string; job: string; photo: string }> = [];
+
+  // Seed a blank new demo user (for testing first-time onboarding)
+  await prisma.user.upsert({
+    where: { email: 'demo.new@example.com' },
+    create: {
+      matrimonyId: 'BNKDEM00',
+      fullName: 'Blank New User',
+      email: 'demo.new@example.com',
+      passwordHash: pwHash,
+      accountStatus: 'ACTIVE',
+      verificationLevel: 0,
+      emailVerified: true,
+      mobileVerified: false,
+      isDemo: true,
+      lastActiveAt: new Date(),
+    },
+    update: {
+      passwordHash: pwHash,
+      isDemo: true,
+      accountStatus: 'ACTIVE',
+    },
+  });
 
   for (const p of DEMO_PEOPLE) {
     const dob = new Date();
@@ -675,7 +706,10 @@ export async function seedDemoProfiles() {
       });
       await prisma.$executeRaw`UPDATE users SET is_demo = true WHERE id = ${user.id}`;
     } else {
-      await prisma.$executeRaw`UPDATE users SET is_demo = true WHERE id = ${user.id}`;
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { passwordHash: pwHash, isDemo: true },
+      });
     }
 
     await prisma.profile.upsert({

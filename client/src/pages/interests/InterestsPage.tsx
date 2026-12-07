@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { interactionService, InterestItem, InterestLimits } from '../../services/interactionService.js';
-import { HeartHandshake, Check, X, RotateCcw, Clock } from 'lucide-react';
+import { HeartHandshake, Check, X, RotateCcw, Clock, User } from 'lucide-react';
 
 export const InterestsPage: React.FC = () => {
   const [direction, setDirection] = useState<'received' | 'sent'>('received');
@@ -135,7 +135,20 @@ export const InterestsPage: React.FC = () => {
               key={item.id}
               className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs"
             >
-              <div className="space-y-1 text-left">
+              <div className="flex items-start gap-3 text-left">
+                <div className="w-12 h-12 rounded-xl overflow-hidden bg-rose-50 border border-slate-200 shrink-0 flex items-center justify-center">
+                  {item.profile?.mainPhotoUrl ? (
+                    <img
+                      src={item.profile.mainPhotoUrl}
+                      alt={item.profile.fullName}
+                      loading="lazy"
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <User className="w-6 h-6 text-rose-300" />
+                  )}
+                </div>
+                <div className="space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
                   {item.profile ? (
                     <Link
@@ -161,6 +174,7 @@ export const InterestsPage: React.FC = () => {
                     &ldquo;{item.note}&rdquo;
                   </p>
                 )}
+                </div>
               </div>
 
               {item.status === 'PENDING' && (

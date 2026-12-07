@@ -40,7 +40,24 @@ Bandhanika has three pieces:
 
 ---
 
-## 4. First-Time Production Deploy Steps
+## 4. Required Environment Variables (Names Only)
+
+### Frontend (Vercel)
+No secrets are needed on Vercel! `client/vercel.json` rewrites `/api/*` to the backend URL (`https://bandhanika.onrender.com/api/:path*`), keeping all session cookies first-party on `https://bandhanika.vercel.app`.
+
+### Backend (Render)
+Set these in the Render Dashboard (**Environment** tab):
+
+- **Core & Database:** `NODE_ENV=production`, `PORT=5000`, `DATABASE_URL` (pooled PostgreSQL URL in the **same region** as Render, e.g. Singapore or Mumbai)
+- **Secrets (64-char random strings):** `SESSION_SECRET`, `CSRF_SECRET`, `FIELD_ENCRYPTION_KEY`, `PHOTO_SIGNING_SECRET`, `VERIFICATION_LINK_SIGNING_SECRET`
+- **CORS & URLs:** `CORS_ALLOWED_ORIGINS=https://bandhanika.vercel.app`, `CLIENT_APP_URL=https://bandhanika.vercel.app`
+- **Google OAuth:** `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI=https://bandhanika.vercel.app/api/auth/google/callback`, `GOOGLE_CALLBACK_URL=https://bandhanika.vercel.app/api/auth/google/callback`
+- **Private Photo Storage (S3 / Supabase Storage / R2):** `STORAGE_PROVIDER=s3`, `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_FORCE_PATH_STYLE=true`, `PHOTO_SCANNER_PROVIDER=basic`
+- **Email (SMTP):** `NOTIFICATION_PROVIDER=smtp`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM`
+- **Safety & Profile Flags:** `ENABLE_DEV_LOGIN=false`, `DEMO_LOGIN_ENABLED=false` (turn OFF before real users join), `SHOW_DEMO_PROFILES_TO_REAL_USERS=false`, `REQUIRE_MANUAL_PROFILE_APPROVAL=false`, `VERIFICATION_PROVIDER=manual_review`
+- **Admin Google OAuth & Demo Admin:** `ADMIN_ALLOWED_EMAILS` (comma-separated admin Gmail/Workspace addresses), `DEMO_SHARED_PASSWORD` (only when `DEMO_LOGIN_ENABLED=true`), `DEMO_ADMIN_PASSWORD` (only when `DEMO_LOGIN_ENABLED=true`)
+
+## 5. First-Time Production Deploy Steps
 1. Copy `.env.example` to `.env` (or enter variables in your hosting dashboard) and generate **unique 64-character random secrets** for `SESSION_SECRET`, `CSRF_SECRET`, `FIELD_ENCRYPTION_KEY`, `PHOTO_SIGNING_SECRET`, and `VERIFICATION_LINK_SIGNING_SECRET`.
 2. Run database migrations:
    ```bash

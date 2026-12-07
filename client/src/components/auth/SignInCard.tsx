@@ -1,9 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Alert } from '../ui/Alert.js';
+import { api } from '../../services/api.js';
 
 interface SignInCardProps {
   compact?: boolean;
+}
+
+interface DemoAccount {
+  id: string;
+  fullName: string;
+  email: string;
+  gender: string | null;
+  matrimonyId: string;
 }
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -22,6 +31,14 @@ export const SignInCard: React.FC<SignInCardProps> = ({ compact = false }) => {
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [demoEnabled, setDemoEnabled] = useState(false);
+  const [demoExpanded, setDemoExpanded] = useState(false);
+  const [demoAccounts, setDemoAccounts] = useState<DemoAccount[]>([]);
+  const [demoSharedPassword, setDemoSharedPassword] = useState('');
+  const [demoEmail, setDemoEmail] = useState('');
+  const [demoPassword, setDemoPassword] = useState('');
+  const [demoLoading, setDemoLoading] = useState(false);
+
   const canProceed = termsAccepted && privacyAccepted;
 
   useEffect(() => {
@@ -31,6 +48,38 @@ export const SignInCard: React.FC<SignInCardProps> = ({ compact = false }) => {
     }
   }, [searchParams]);
 
+  useEffect(() => {
+    let active = true;
+    api
+      .get('/auth/config')
+      .then((res) => {
+        if (!active) return;
+        const enabled = Boolean(res.data?.data?.demoLoginEnabled);
+        setDemoEnabled(enabled);
+      })
+      .catch(() => {
+        if (active) setDemoEnabled(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleToggleDemo = async () => {
+    const nextOpen = !demoExpanded;
+    setDemoExpanded(nextOpen);
+    setError(null);
+    if (nextOpen && demoAccounts.length === 0) {
+      try {
+        const res = await api.get('/auth/demo-accounts');
+        setDemoAccounts(res.data?.data?.accounts || []);
+        setDemoSharedPassword(res.data?.data?.demoPassword || '');
+      } catch {
+        setDemoAccounts([]);
+      }
+    }
+  };
+
   const handleGoogleContinue = () => {
     if (!canProceed) {
       setError('Please tick both consent checkboxes before continuing.');
@@ -38,6 +87,31 @@ export const SignInCard: React.FC<SignInCardProps> = ({ compact = false }) => {
     }
     setError(null);
     window.location.href = '/api/auth/google?termsAccepted=true&privacyAccepted=true';
+  };
+
+  const handleDemoSignIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canProceed) {
+      setError('Please tick both consent checkboxes before signing in.');
+      return;
+    }
+    setError(null);
+    setDemoLoading(true);
+    try {
+      await api.post('/auth/demo-login', {
+        email: demoEmail,
+        password: demoPassword,
+        termsAccepted,
+        privacyAccepted,
+      });
+      window.location.href = '/dashboard';
+    } catch (err: any) {
+      setError(
+        err?.response?.data?.error?.message || 'Invalid demo email or password. Please try again.'
+      );
+    } finally {
+      setDemoLoading(false);
+    }
   };
 
   return (
@@ -105,6 +179,93 @@ export const SignInCard: React.FC<SignInCardProps> = ({ compact = false }) => {
         </svg>
         <span>Continue with Google</span>
       </button>
+
+      {demoEnabled && (
+        <div className="pt-1 space-y-2.5">
+          <div className="relative flex items-center justify-center">
+            <span className="h-px bg-slate-200 flex-1" />
+            <span className="px-2.5 text-xs text-slate-400">or</span>
+            <span className="h-px bg-slate-200 flex-1" />
+          </div>
+
+          <div className="text-center">
+            <button
+              type="button"
+              onClick={handleToggleDemo}
+              className="text-xs font-semibold text-rose-700 hover:text-rose-800 underline"
+            >
+              Use demo credentials
+            </button>
+          </div>
+
+          {demoExpanded && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-3 space-y-2.5 text-left">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] font-semibold text-amber-900">
+                  Demo accounts for testing only
+                </p>
+                {demoSharedPassword && (
+                  <span className="text-[11px] font-mono bg-white px-1.5 py-0.5 rounded border border-amber-200 text-amber-900">
+                    Pass: {demoSharedPassword}
+                  </span>
+                )}
+              </div>
+
+              {demoAccounts.length > 0 && (
+                <div className="max-h-32 overflow-y-auto space-y-1 pr-1">
+                  {demoAccounts.map((acc) => (
+                    <div
+                      key={acc.id}
+                      className="flex items-center justify-between gap-2 bg-white px-2 py-1 rounded border border-amber-100 text-[11px]"
+                    >
+                      <span className="truncate text-slate-700">
+                        <strong className="font-semibold">{acc.fullName}</strong>{' '}
+                        <span className="text-slate-400">({acc.email})</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDemoEmail(acc.email);
+                          setDemoPassword(demoSharedPassword);
+                        }}
+                        className="shrink-0 px-2 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 font-semibold"
+                      >
+                        fill
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <form onSubmit={handleDemoSignIn} className="space-y-2">
+                <input
+                  type="email"
+                  required
+                  value={demoEmail}
+                  onChange={(e) => setDemoEmail(e.target.value)}
+                  placeholder="Demo email"
+                  className="w-full px-3 py-2 rounded-md border border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500"
+                />
+                <input
+                  type="password"
+                  required
+                  value={demoPassword}
+                  onChange={(e) => setDemoPassword(e.target.value)}
+                  placeholder="Demo password"
+                  className="w-full px-3 py-2 rounded-md border border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500"
+                />
+                <button
+                  type="submit"
+                  disabled={demoLoading || !canProceed}
+                  className="w-full py-2 px-3 rounded-md bg-rose-700 hover:bg-rose-800 text-white text-xs font-semibold disabled:opacity-50"
+                >
+                  {demoLoading ? 'Signing in...' : 'Sign in'}
+                </button>
+              </form>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 };

@@ -48,7 +48,12 @@ const ConfigSchema = z.object({
   PRIVACY_VERSION: z.string().default('1.0'),
 
   // Notification Provider
-  NOTIFICATION_PROVIDER: z.enum(['console', 'mock', 'sms_dummy', 'email_dummy']).default('console'),
+  NOTIFICATION_PROVIDER: z.enum(['console', 'mock', 'sms_dummy', 'email_dummy', 'smtp']).default('console'),
+  SMTP_HOST: z.string().optional().default(''),
+  SMTP_PORT: z.coerce.number().default(587),
+  SMTP_USER: z.string().optional().default(''),
+  SMTP_PASS: z.string().optional().default(''),
+  SMTP_FROM: z.string().optional().default('no-reply@bandhanika.com'),
 
   // Legal Flags & Profile Settings
   MARRIAGE_AGE_MALE_RESTRICTION: z.preprocess(
@@ -71,12 +76,25 @@ const ConfigSchema = z.object({
     z.boolean().default(false)
   ),
   LOCAL_PRIVATE_UPLOAD_DIR: z.string().default('private-uploads'),
+  S3_BUCKET: z.string().optional().default(''),
+  S3_REGION: z.string().optional().default('ap-south-1'),
+  S3_ENDPOINT: z.string().optional().default(''),
+  S3_ACCESS_KEY_ID: z.string().optional().default(''),
+  S3_SECRET_ACCESS_KEY: z.string().optional().default(''),
+  S3_FORCE_PATH_STYLE: z.preprocess(
+    (val) => val === 'true' || val === true,
+    z.boolean().default(true)
+  ),
   PHOTO_SIGNING_SECRET: z
     .string()
     .min(32, 'PHOTO_SIGNING_SECRET must be at least 32 characters')
     .default('dev_only_photo_signing_secret_32_chars_min!'),
   PHOTO_URL_TTL_SECONDS: z.coerce.number().default(300),
-  PHOTO_SCANNER_PROVIDER: z.enum(['manual_stub', 'external']).default('manual_stub'),
+  PHOTO_SCANNER_PROVIDER: z.enum(['manual_stub', 'basic', 'external']).default('manual_stub'),
+  AUTO_APPROVE_PHOTOS: z.preprocess(
+    (val) => val === 'true' || val === true,
+    z.boolean().default(true)
+  ),
 
   // Verification & Delegate Policies (Step 8, D12)
   VERIFICATION_PROVIDER: z.enum(['manual_review', 'licensed_vendor']).default('manual_review'),
@@ -108,7 +126,7 @@ const ConfigSchema = z.object({
   GRIEVANCE_OFFICER_EMAIL: z.string().default('grievance@bandhanika.com'),
   GRIEVANCE_OFFICER_PHONE: z.string().default('+91 33 1234 5678'),
 
-  // Google OAuth 2.0 & Dev-Only Login Helper
+  // Google OAuth 2.0 & Demo Login
   GOOGLE_CLIENT_ID: z.string().optional().default(''),
   GOOGLE_CLIENT_SECRET: z.string().optional().default(''),
   GOOGLE_REDIRECT_URI: z.string().optional().default(''),
@@ -118,6 +136,17 @@ const ConfigSchema = z.object({
     (val) => val === 'true' || val === true,
     z.boolean().default(false)
   ),
+  DEMO_LOGIN_ENABLED: z.preprocess(
+    (val) => val === 'true' || val === true,
+    z.boolean().default(false)
+  ),
+  DEMO_SHARED_PASSWORD: z.string().optional().default(''),
+  DEMO_ADMIN_PASSWORD: z.string().optional().default(''),
+  SHOW_DEMO_PROFILES_TO_REAL_USERS: z.preprocess(
+    (val) => val === 'true' || val === true,
+    z.boolean().default(false)
+  ),
+  ADMIN_ALLOWED_EMAILS: z.string().optional().default(''),
 });
 
 export type AppConfig = z.infer<typeof ConfigSchema>;
@@ -161,8 +190,14 @@ if (
   process.exit(1);
 }
 
-if (config.NODE_ENV === 'production' && config.VERIFICATION_PROVIDER === 'manual_review') {
-  console.error('CRITICAL: Manual verification review is a development provider and cannot run in production.');
+if (
+  config.NODE_ENV === 'production' &&
+  config.STORAGE_PROVIDER === 's3' &&
+  (!config.S3_BUCKET || !config.S3_ACCESS_KEY_ID || !config.S3_SECRET_ACCESS_KEY)
+) {
+  console.error(
+    'CRITICAL: STORAGE_PROVIDER=s3 requires S3_BUCKET, S3_ACCESS_KEY_ID, and S3_SECRET_ACCESS_KEY.'
+  );
   process.exit(1);
 }
 

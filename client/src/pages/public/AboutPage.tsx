@@ -56,7 +56,7 @@ export const AboutPage: React.FC = () => {
             <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-600 font-bold mb-3">
               <ShieldCheck className="w-5 h-5" />
             </div>
-            <h3 className="font-bold text-slate-900 text-base">Contact-Verified Profiles</h3>
+            <h3 className="font-bold text-slate-900 text-base">Email-Verified Profiles</h3>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
               Every applicant verifies their mobile number and email. We never make unearned claims like "100% verified" or "fake-free", but hold every account to high verification standards.
             </p>

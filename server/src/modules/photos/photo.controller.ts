@@ -69,7 +69,7 @@ export class PhotoController {
       });
 
       res.setHeader('Content-Type', contentType);
-      res.setHeader('Cache-Control', 'private, max-age=60');
+      res.setHeader('Cache-Control', 'private, max-age=3600');
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.send(buffer);
     } catch (error) {

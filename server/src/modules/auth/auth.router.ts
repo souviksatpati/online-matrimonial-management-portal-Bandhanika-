@@ -26,9 +26,9 @@ authRouter.get('/google', loginRateLimiter, (req, res) => authController.googleA
 authRouter.get('/google/callback', loginRateLimiter, (req, res) =>
   authController.googleAuthCallback(req, res)
 );
-authRouter.get('/dev-users', (req, res, next) => authController.getDevUsers(req, res, next));
-authRouter.post('/dev-login', loginRateLimiter, (req, res, next) =>
-  authController.devLogin(req, res, next)
+authRouter.get('/demo-accounts', (req, res, next) => authController.getDemoAccounts(req, res, next));
+authRouter.post('/demo-login', loginRateLimiter, (req, res, next) =>
+  authController.demoLogin(req, res, next)
 );
 authRouter.post('/login-otp/request', otpRateLimiter, (req, res, next) =>
   authController.requestMobileLoginOtp(req, res, next)

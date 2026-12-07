@@ -15,9 +15,11 @@ export class AdminDashboardService {
       openTickets,
       pendingPhotos,
       verifiedLevel2Plus,
+      activeSubscriptions,
+      revenueAgg,
     ] = await Promise.all([
       prisma.user.count(),
-      prisma.user.count({ where: { accountStatus: 'active' } }),
+      prisma.user.count({ where: { accountStatus: { in: ['ACTIVE', 'active'] } } }),
       prisma.profile.count({
         where: { status: { in: ['PENDING_APPROVAL', 'PENDING_VERIFICATION'] } },
       }),
@@ -38,12 +40,14 @@ export class AdminDashboardService {
       prisma.user.count({
         where: { verificationLevel: { gte: 2 } },
       }),
+      prisma.subscription.count({ where: { status: 'ACTIVE' } }),
+      prisma.paymentTransaction.aggregate({
+        where: { status: 'SUCCESS' },
+        _sum: { amountInr: true },
+      }),
     ]);
 
-    // Calculate free-plan active vs placeholder subscriptions / revenue
-    // D4: Free core stays free; subscriptions in Step 10
-    const activeSubscriptions = 0;
-    const totalRevenue = 0;
+    const totalRevenue = revenueAgg._sum.amountInr ?? 0;
 
     return {
       users: {
