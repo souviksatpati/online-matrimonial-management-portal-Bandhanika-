@@ -209,15 +209,31 @@ export const ProfileWizard: React.FC<Props> = ({ initialStep, onMinimise }) => {
               <ArrowRight className="w-4 h-4" />
             </button>
           ) : (
-            <button
-              type="button"
-              onClick={publishProfile}
-              disabled={saving || !draft.accuracyConfirmed}
-              className="min-h-[44px] flex-1 sm:flex-none px-5 py-2 rounded-xl bg-[#C81E3D] hover:bg-[#b01633] text-xs sm:text-sm font-bold text-white shadow-md shadow-rose-900/20 transition flex items-center justify-center gap-1.5 disabled:opacity-45 disabled:cursor-not-allowed"
-            >
-              <Sparkles className="w-4 h-4" />
-              <span>Save and confirm</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2 flex-1 sm:flex-none justify-end">
+              <button
+                type="button"
+                onClick={saveNow}
+                disabled={saving}
+                className="min-h-[44px] px-4 py-2 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-xs sm:text-sm font-bold text-[#C81E3D] transition flex items-center justify-center gap-1.5 disabled:opacity-50"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Save and confirm</span>
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const ok = await publishProfile();
+                  if (ok && onMinimise) {
+                    onMinimise();
+                  }
+                }}
+                disabled={saving || !draft.accuracyConfirmed}
+                className="min-h-[44px] px-5 py-2 rounded-xl bg-[#C81E3D] hover:bg-[#b01633] text-xs sm:text-sm font-bold text-white shadow-md shadow-rose-900/20 transition flex items-center justify-center gap-1.5 disabled:opacity-45 disabled:cursor-not-allowed"
+              >
+                <Sparkles className="w-4 h-4" />
+                <span>Publish Your Account</span>
+              </button>
+            </div>
           )}
         </div>
       </div>

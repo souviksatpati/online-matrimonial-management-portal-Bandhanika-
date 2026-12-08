@@ -228,33 +228,12 @@ export class SearchService {
       );
     }
 
-    const [excludedIds, viewerPref, viewerUser] = await Promise.all([
-      getExcludedUserIds(viewerId),
-      prisma.partnerPreference.findUnique({
-        where: { userId: viewerId },
-        select: { partnerGender: true },
-      }),
-      prisma.user.findUnique({
-        where: { id: viewerId },
-        select: { gender: true },
-      }),
-    ]);
-
-    const oppositeGender =
-      viewerUser?.gender === 'male'
-        ? 'female'
-        : viewerUser?.gender === 'female'
-          ? 'male'
-          : undefined;
+    const excludedIds = await getExcludedUserIds(viewerId);
 
     const effectiveGender =
-      q.gender === 'all'
-        ? undefined
-        : q.gender && q.gender !== 'any'
-          ? q.gender
-          : viewerPref?.partnerGender && viewerPref.partnerGender !== 'any'
-            ? viewerPref.partnerGender
-            : oppositeGender;
+      q.gender && q.gender !== 'any' && q.gender !== 'all'
+        ? q.gender
+        : undefined;
 
     const where: Record<string, unknown> = {
       status: 'ACTIVE',

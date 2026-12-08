@@ -42,6 +42,20 @@ export const LockedRegistrationFields: React.FC<Props> = ({ draft, updateField, 
         </span>
       </div>
 
+      <div>
+        <label className="block text-xs font-semibold text-slate-700 mb-1">
+          Full Name *
+        </label>
+        <input
+          type="text"
+          value={draft.fullName ?? user?.fullName ?? ''}
+          onChange={(e) => updateField?.('fullName', e.target.value)}
+          placeholder="Enter your full name"
+          className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-900 text-xs focus:outline-none focus:ring-2 focus:ring-rose-500"
+        />
+        {errors?.fullName && <p className="text-[11px] text-rose-600 mt-1">{errors.fullName}</p>}
+      </div>
+
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div>
           <label className="block text-xs font-semibold text-slate-700 mb-1">
