@@ -1,9 +1,10 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { interactionService, InterestItem, InterestLimits } from '../../services/interactionService.js';
+import { discoveryService } from '../../services/discoveryService.js';
 import { ProfileAvatar } from '../../components/ui/ProfileAvatar.js';
 import { ErrorRetryBanner } from '../../components/ui/ErrorRetryBanner.js';
-import { HeartHandshake, Check, X, RotateCcw, Clock } from 'lucide-react';
+import { HeartHandshake, Check, X, RotateCcw, Clock, Send } from 'lucide-react';
 
 export const InterestsPage: React.FC = () => {
   const [direction, setDirection] = useState<'received' | 'sent'>('received');
@@ -13,6 +14,10 @@ export const InterestsPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
+  const [manualId, setManualId] = useState('');
+  const [manualNote, setManualNote] = useState('');
+  const [manualSending, setManualSending] = useState(false);
+  const [manualError, setManualError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -53,6 +58,31 @@ export const InterestsPage: React.FC = () => {
     load();
   };
 
+  const handleManualSend = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanId = manualId.trim().toUpperCase();
+    if (!cleanId) return;
+    setManualSending(true);
+    setManualError(null);
+    try {
+      const target = await discoveryService.lookupByMatrimonyId(cleanId);
+      await interactionService.sendInterest(target.userId, manualNote.trim() || undefined);
+      setBanner(`Connection request sent to ${target.fullName} (${cleanId})!`);
+      setManualId('');
+      setManualNote('');
+      setDirection('sent');
+      load();
+    } catch (err: any) {
+      setManualError(
+        err?.response?.data?.error?.message ||
+          err?.message ||
+          'Could not find that Matrimony ID or send the request.'
+      );
+    } finally {
+      setManualSending(false);
+    }
+  };
+
   const statuses = ['ALL', 'PENDING', 'ACCEPTED', 'DECLINED', 'WITHDRAWN', 'EXPIRED'];
 
   return (
@@ -81,6 +111,46 @@ export const InterestsPage: React.FC = () => {
           {banner}
         </div>
       )}
+
+      {/* Manual Connection Request Section */}
+      <form
+        onSubmit={handleManualSend}
+        className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-3"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+          <h2 className="text-sm font-bold text-slate-900">Send Connection Request Manually</h2>
+          <span className="text-[11px] text-slate-500">
+            Enter a member&apos;s Matrimony ID (e.g. BNKDEM01) and an optional note
+          </span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-[180px_1fr_auto] gap-2.5">
+          <input
+            type="text"
+            value={manualId}
+            onChange={(e) => setManualId(e.target.value)}
+            placeholder="Matrimony ID *"
+            required
+            className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-900 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-rose-500"
+          />
+          <input
+            type="text"
+            value={manualNote}
+            onChange={(e) => setManualNote(e.target.value)}
+            placeholder="Optional short message (e.g. Namaste, would love to connect)"
+            maxLength={300}
+            className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-900 text-xs focus:outline-none focus:ring-2 focus:ring-rose-500"
+          />
+          <button
+            type="submit"
+            disabled={manualSending || !manualId.trim()}
+            className="min-h-[40px] px-4 py-2 rounded-xl bg-[#C81E3D] hover:bg-[#b01633] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
+          >
+            <Send className="w-3.5 h-3.5" />
+            <span>{manualSending ? 'Sending...' : 'Send Request'}</span>
+          </button>
+        </div>
+        {manualError && <p className="text-xs font-semibold text-rose-600">{manualError}</p>}
+      </form>
 
       {/* Direction Tabs */}
       <div className="flex items-center gap-2 border-b border-slate-200 pb-3">

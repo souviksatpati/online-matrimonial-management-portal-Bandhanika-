@@ -139,8 +139,8 @@ const ConfigSchema = z.object({
   ),
   DEMO_SHARED_PASSWORD: z.string().optional().default(''),
   SHOW_DEMO_PROFILES_TO_REAL_USERS: z.preprocess(
-    (val) => val === 'true' || val === true,
-    z.boolean().default(false)
+    (val) => (val === undefined || val === '' ? true : val === 'true' || val === true),
+    z.boolean().default(true)
   ),
   ADMIN_ALLOWED_EMAILS: z.string().optional().default(''),
   DEMO_ADMIN_PASSWORD: z.string().optional().default(''),
