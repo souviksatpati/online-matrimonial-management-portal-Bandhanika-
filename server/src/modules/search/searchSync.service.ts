@@ -1,4 +1,5 @@
 import { prisma } from '../../services/prisma.js';
+import { config } from '../../config/index.js';
 
 function computeAge(dob: Date): number {
   const now = new Date();
@@ -25,7 +26,7 @@ export async function syncSearchProfile(userId: string, db: typeof prisma = pris
       careerDetails: { orderBy: { displayOrder: 'asc' }, take: 1 },
       address: true,
       photos: {
-        where: { status: 'approved' },
+        where: { status: { in: config.AUTO_APPROVE_PHOTOS ? ['approved', 'pending_scan'] : ['approved'] } },
         orderBy: [{ isMain: 'desc' }, { displayOrder: 'asc' }],
         take: 1,
       },

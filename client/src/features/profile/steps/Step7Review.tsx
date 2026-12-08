@@ -1,14 +1,14 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { ProfileDraft } from '../types.js';
 import { ProfilePreviewCard } from '../components/ProfilePreviewCard.js';
-import { CheckCircle2, AlertTriangle, ShieldCheck, Eye, Sparkles } from 'lucide-react';
+import { CheckCircle2, AlertTriangle, ShieldCheck, Eye } from 'lucide-react';
 
 interface Props {
   draft: ProfileDraft;
   updateField: <K extends keyof ProfileDraft>(field: K, value: ProfileDraft[K]) => void;
   goToStep: (step: number) => void;
-  saveNow: () => Promise<void>;
-  publishProfile: () => Promise<boolean>;
+  saveNow?: () => Promise<void>;
+  publishProfile?: () => Promise<boolean>;
   errors: Record<string, string>;
 }
 
@@ -16,15 +16,9 @@ export const Step7Review: React.FC<Props> = ({
   draft,
   updateField,
   goToStep,
-  saveNow,
-  publishProfile,
   errors,
 }) => {
-  const [published, setPublished] = useState(
-    ['published_preview', 'ACTIVE', 'PENDING_APPROVAL', 'APPROVED'].includes(draft.profileStatus)
-  );
-  const [publishing, setPublishing] = useState(false);
-  const [publishMessage, setPublishMessage] = useState<string | null>(null);
+  const published = ['published_preview', 'ACTIVE', 'PENDING_APPROVAL', 'APPROVED'].includes(draft.profileStatus);
 
   // Incomplete fields checklist
   const checklist = [
@@ -72,20 +66,6 @@ export const Step7Review: React.FC<Props> = ({
     },
   ];
 
-  const handlePublish = async () => {
-    if (!draft.accuracyConfirmed) return;
-    setPublishing(true);
-    try {
-      const ok = await publishProfile();
-      if (ok) {
-        setPublished(true);
-        setPublishMessage('Your profile is now saved and published! You can browse matches and send interests.');
-      }
-    } finally {
-      setPublishing(false);
-    }
-  };
-
   return (
     <div className="space-y-8">
       {/* ─── Header & Success Alert ──────────────────────────────────── */}
@@ -106,7 +86,7 @@ export const Step7Review: React.FC<Props> = ({
               </span>
             </div>
             <p className="text-xs text-emerald-800">
-              {publishMessage || 'Your profile is active and ready for matrimonial matching.'}
+              Your profile is active and ready for matrimonial matching.
             </p>
           </div>
         ) : (
@@ -218,29 +198,10 @@ export const Step7Review: React.FC<Props> = ({
         </div>
       )}
 
-      {/* ─── Action Buttons ─────────────────────────────────────────── */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
-        <button
-          type="button"
-          onClick={saveNow}
-          className="w-full sm:w-auto px-6 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs sm:text-sm rounded-xl transition"
-        >
-          Save as Draft
-        </button>
-
-        <button
-          type="button"
-          onClick={handlePublish}
-          disabled={!draft.accuracyConfirmed || publishing}
-          className={`w-full sm:w-auto px-8 py-3 rounded-xl font-bold text-sm text-white shadow-md transition flex items-center justify-center gap-2 ${!draft.accuracyConfirmed || publishing
-            ? 'bg-slate-300 cursor-not-allowed'
-            : 'bg-rose-600 hover:bg-rose-700 shadow-rose-900/30'
-            }`}
-        >
-          <Sparkles className="w-4 h-4" />
-          <span>{publishing ? 'Publishing Profile...' : 'Publish Profile'}</span>
-        </button>
-      </div>
+      {/* ─── Hint for Sticky Bottom Action Bar ─────────────────────── */}
+      <p className="text-xs text-slate-500 text-center pt-1">
+        Tick the declaration above, then click <strong className="text-slate-700">Save and confirm</strong> below to publish your profile immediately.
+      </p>
     </div>
   );
 };

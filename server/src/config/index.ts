@@ -78,7 +78,7 @@ const ConfigSchema = z.object({
   PHOTO_URL_TTL_SECONDS: z.coerce.number().default(300),
   PHOTO_SCANNER_PROVIDER: z.enum(['manual_stub', 'sharp_local', 'external']).default('manual_stub'),
   AUTO_APPROVE_PHOTOS: z.preprocess(
-    (val) => val === 'true' || val === true,
+    (val) => (val === undefined || val === '' ? true : val === 'true' || val === true),
     z.boolean().default(true)
   ),
   S3_BUCKET: z.string().optional().default(''),

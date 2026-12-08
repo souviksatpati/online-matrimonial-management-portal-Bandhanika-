@@ -327,7 +327,7 @@ export class PhotoService {
       });
       isConnected = Boolean(conn);
 
-      if (photo.status !== 'approved') {
+      if (photo.status !== 'approved' && !(config.AUTO_APPROVE_PHOTOS && photo.status === 'pending_scan')) {
         throw new ForbiddenError('This photo is not available for viewing.');
       }
 

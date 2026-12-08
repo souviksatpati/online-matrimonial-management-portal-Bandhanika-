@@ -50,14 +50,10 @@ export const AdminLayout: React.FC = () => {
     { label: 'Reports Queue', path: '/admin/reports', icon: '🛡️' },
     { label: 'Users & Moderation', path: '/admin/users', icon: '👥' },
     { label: 'Support & Tickets', path: '/admin/support', icon: '🎫' },
-    { label: 'CMS & Settings', path: '/admin/cms', icon: '⚙️' },
     { label: 'Audit Trail', path: '/admin/audit-logs', icon: '📜' },
   ];
-  if (admin?.role === 'profile_verification_admin' || admin?.role === 'super_admin') {
-    navItems.splice(2, 0, { label: 'Verification Queue', path: '/admin/verification', icon: '🪪' });
-  }
   if (admin?.role === 'payment_admin' || admin?.role === 'super_admin') {
-    navItems.splice(5, 0, { label: 'Payments & Revenue', path: '/admin/payments', icon: '💳' });
+    navItems.splice(4, 0, { label: 'Payments & Revenue', path: '/admin/payments', icon: '💳' });
   }
 
   return (
