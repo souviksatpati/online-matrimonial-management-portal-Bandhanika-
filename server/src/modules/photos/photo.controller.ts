@@ -65,11 +65,12 @@ export class PhotoController {
       const { buffer, contentType } = await photoService.serveAuthorizedPhoto(photoId, req.user.id, {
         exp: req.query.exp as string | undefined,
         thumb: req.query.thumb as string | undefined,
+        size: req.query.size as string | undefined,
         sig: req.query.sig as string | undefined,
       });
 
       res.setHeader('Content-Type', contentType);
-      res.setHeader('Cache-Control', 'private, max-age=60');
+      res.setHeader('Cache-Control', 'private, max-age=3600');
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.send(buffer);
     } catch (error) {

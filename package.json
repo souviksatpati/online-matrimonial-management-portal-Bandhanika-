@@ -15,6 +15,7 @@
     "db:clean": "npm --workspace=server run db:clean",
     "db:seed-demo": "npm --workspace=server run db:seed-demo",
     "db:clean-demo": "npm --workspace=server run db:clean-demo",
+    "db:check-profile": "npm --workspace=server run db:check-profile",
     "db:view": "npm --workspace=server run prisma:studio",
     "seed:dev": "npm --workspace=server run seed:dev",
     "seed:admin": "npm --workspace=server run seed:admin",

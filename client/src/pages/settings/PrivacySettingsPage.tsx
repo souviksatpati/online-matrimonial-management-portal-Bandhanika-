@@ -99,6 +99,20 @@ export const PrivacySettingsPage: React.FC = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
             <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Name Display (Before Connection)</label>
+              <select
+                value={(settings as any)?.nameDisplay || 'first_initial'}
+                onChange={(e) => setSettings({ ...settings!, nameDisplay: e.target.value } as any)}
+                className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-rose-500 focus:outline-none"
+              >
+                <option value="first_initial">First name + last initial (e.g. Aarav S.)</option>
+                <option value="full_name">Full name</option>
+                <option value="initials_only">Initials only (e.g. A. S.)</option>
+              </select>
+              <p className="text-xs text-gray-500 mt-1">Full name is always shown to accepted connections.</p>
+            </div>
+
+            <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Profile Visibility</label>
               <select
                 value={settings?.profileVisibility || 'everyone'}

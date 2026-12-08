@@ -24,7 +24,6 @@ export const BottomNav: React.FC = () => {
     !user ||
     location.pathname === '/' ||
     location.pathname === '/login' ||
-    location.pathname === '/dev-login' ||
     location.pathname.startsWith('/admin')
   ) {
     return null;

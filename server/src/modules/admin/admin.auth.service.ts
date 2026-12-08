@@ -3,9 +3,10 @@ import crypto from 'crypto';
 import { Request } from 'express';
 import { prisma } from '../../services/prisma.js';
 import { config } from '../../config/index.js';
-import { AuthenticationError, AuthorizationError, BadRequestError } from '../../utils/errors.js';
+import { AuthenticationError, AuthorizationError, BadRequestError, NotFoundError } from '../../utils/errors.js';
 import { adminAuditService } from './admin.audit.service.js';
 import { verifyTotp } from '../../utils/totp.js';
+import { ADMIN_ROLES, ROLE_PERMISSIONS, AdminRoleName } from './admin.roles.js';
 
 export interface AdminSessionData {
   id: string;
@@ -39,7 +40,13 @@ export class AdminAuthService {
     totpCode?: string;
     req?: Request;
   }): Promise<{ token: string; admin: AdminSessionData }> {
-    const email = params.email.trim().toLowerCase();
+    const rawId = params.email.trim().toLowerCase();
+    const email =
+      rawId === 'souvik' || rawId === 'souvik@gmail.com'
+        ? 'souvik@bandhanika.com'
+        : rawId.includes('@')
+          ? rawId
+          : `${rawId}@bandhanika.com`;
 
     const admin = await prisma.adminUser.findUnique({
       where: { email },
@@ -114,7 +121,41 @@ export class AdminAuthService {
       },
     });
 
-    // Generate session token (crypto random 32 bytes)
+    return this.createAdminSession(admin, 'admin_login_success', params.req);
+  }
+
+  private async ensureSuperAdminRole() {
+    const roleName = ADMIN_ROLES.SUPER_ADMIN;
+    const role = await prisma.adminRole.upsert({
+      where: { name: roleName },
+      create: {
+        name: roleName,
+        description: 'Bandhanika SUPER ADMIN',
+      },
+      update: {},
+    });
+
+    const perms = ROLE_PERMISSIONS[roleName as AdminRoleName] || [];
+    for (const permCode of perms) {
+      await prisma.adminPermission.upsert({
+        where: { roleId_permissionCode: { roleId: role.id, permissionCode: permCode } },
+        create: { roleId: role.id, permissionCode: permCode },
+        update: {},
+      });
+    }
+    return role;
+  }
+
+  private async createAdminSession(
+    admin: {
+      id: string;
+      email: string;
+      fullName: string;
+      role: { name: string; permissions: Array<{ permissionCode: string }> };
+    },
+    auditAction: string,
+    req?: Request
+  ): Promise<{ token: string; admin: AdminSessionData }> {
     const rawToken = crypto.randomBytes(32).toString('hex');
     const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
 
@@ -123,10 +164,10 @@ export class AdminAuthService {
 
     let ipHash: string | undefined;
     let userAgentHash: string | undefined;
-    if (params.req) {
-      const ip = (params.req.headers['x-forwarded-for'] as string) || params.req.socket.remoteAddress || 'unknown';
+    if (req) {
+      const ip = (req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress || 'unknown';
       ipHash = crypto.createHash('sha256').update(ip).digest('hex');
-      const ua = params.req.headers['user-agent'] || 'unknown';
+      const ua = req.headers['user-agent'] || 'unknown';
       userAgentHash = crypto.createHash('sha256').update(ua).digest('hex');
     }
 
@@ -142,10 +183,10 @@ export class AdminAuthService {
 
     await adminAuditService.log({
       adminId: admin.id,
-      action: 'admin_login_success',
+      action: auditAction,
       targetType: 'admin_session',
       details: { role: admin.role.name },
-      req: params.req,
+      req,
     });
 
     return {
@@ -158,6 +199,102 @@ export class AdminAuthService {
         permissions: admin.role.permissions.map((p: { permissionCode: string }) => p.permissionCode),
       },
     };
+  }
+
+  isGoogleEmailAllowed(email: string): boolean {
+    const allowed = config.ADMIN_ALLOWED_EMAILS.split(',')
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean);
+    return allowed.includes(email.trim().toLowerCase());
+  }
+
+  async loginWithGoogle(emailInput: string, fullName?: string, req?: Request): Promise<{ token: string; admin: AdminSessionData }> {
+    const email = emailInput.trim().toLowerCase();
+    if (!this.isGoogleEmailAllowed(email)) {
+      throw new AuthorizationError('Not an admin account');
+    }
+
+    let admin = await prisma.adminUser.findUnique({
+      where: { email },
+      include: { role: { include: { permissions: true } } },
+    });
+
+    if (!admin) {
+      const superRole = await this.ensureSuperAdminRole();
+      const randomSecret = crypto.randomBytes(32).toString('hex');
+      const passwordHash = await this.hashPassword(randomSecret);
+      admin = await prisma.adminUser.create({
+        data: {
+          email,
+          fullName: fullName?.trim() || 'Super Administrator',
+          passwordHash,
+          roleId: superRole.id,
+          isActive: true,
+        },
+        include: { role: { include: { permissions: true } } },
+      });
+    }
+
+    if (!admin.isActive) {
+      throw new AuthorizationError('Admin account has been deactivated');
+    }
+
+    await prisma.adminUser.update({
+      where: { id: admin.id },
+      data: { failedAttempts: 0, lockedUntil: null, lastLoginAt: new Date() },
+    });
+
+    return this.createAdminSession(admin, 'admin_google_login', req);
+  }
+
+  async loginDemoAdmin(emailInput: string, passwordInput: string, req?: Request): Promise<{ token: string; admin: AdminSessionData }> {
+    if (!config.DEMO_LOGIN_ENABLED || !config.DEMO_ADMIN_PASSWORD) {
+      throw new NotFoundError('Demo admin login is not available.');
+    }
+
+    const email = emailInput.trim().toLowerCase();
+    if (email !== 'demo-admin@bandhanika.example' || !passwordInput) {
+      throw new AuthenticationError('Invalid demo admin email or password');
+    }
+
+    let admin = await prisma.adminUser.findUnique({
+      where: { email },
+      include: { role: { include: { permissions: true } } },
+    });
+
+    if (!admin) {
+      if (passwordInput !== config.DEMO_ADMIN_PASSWORD) {
+        throw new AuthenticationError('Invalid demo admin email or password');
+      }
+      const superRole = await this.ensureSuperAdminRole();
+      const passwordHash = await this.hashPassword(config.DEMO_ADMIN_PASSWORD);
+      admin = await prisma.adminUser.create({
+        data: {
+          email,
+          fullName: 'Demo Super Admin',
+          passwordHash,
+          roleId: superRole.id,
+          isActive: true,
+        },
+        include: { role: { include: { permissions: true } } },
+      });
+    } else {
+      const valid = await this.verifyPassword(admin.passwordHash, passwordInput);
+      if (!valid) {
+        throw new AuthenticationError('Invalid demo admin email or password');
+      }
+    }
+
+    if (!admin.isActive) {
+      throw new AuthorizationError('Demo admin account is deactivated');
+    }
+
+    await prisma.adminUser.update({
+      where: { id: admin.id },
+      data: { lastLoginAt: new Date() },
+    });
+
+    return this.createAdminSession(admin, 'admin_demo_login', req);
   }
 
   async validateSession(rawToken: string): Promise<AdminSessionData | null> {

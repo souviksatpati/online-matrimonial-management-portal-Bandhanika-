@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../../services/prisma.js';
 import { config } from '../../config/index.js';
 import { CONSTANTS } from '../../config/constants.js';
-import { hashPassword } from '../../utils/password.js';
+import { hashPassword, verifyPassword } from '../../utils/password.js';
 import { generateMatrimonyId } from '../../utils/matrimonyId.js';
 import { hashSha256 } from '../../utils/crypto.js';
 import { sessionService, DeviceInfo } from '../session/session.service.js';
@@ -12,6 +12,7 @@ import {
   UnauthorizedError,
   AppError,
   ForbiddenError,
+  NotFoundError,
 } from '../../utils/errors.js';
 
 export const GOOGLE_OAUTH_COOKIE = 'bandhanika_google_oauth';
@@ -28,6 +29,7 @@ interface SignedStatePayload {
   nonce: string;
   codeVerifier: string;
   consentAccepted: boolean;
+  flow?: 'applicant' | 'admin';
   exp: number;
 }
 
@@ -61,6 +63,10 @@ export class GoogleOAuthService {
 
   isDevLoginEnabled(): boolean {
     return config.NODE_ENV === 'development' && config.ENABLE_DEV_LOGIN === true;
+  }
+
+  isDemoLoginEnabled(): boolean {
+    return config.DEMO_LOGIN_ENABLED === true && Boolean(config.DEMO_SHARED_PASSWORD);
   }
 
   private signPayload(payload: object): string {
@@ -97,7 +103,10 @@ export class GoogleOAuthService {
     }
   }
 
-  createAuthorizationRequest(consentAccepted: boolean): { authUrl: string; stateCookieValue: string } {
+  createAuthorizationRequest(
+    consentAccepted: boolean,
+    flow: 'applicant' | 'admin' = 'applicant'
+  ): { authUrl: string; stateCookieValue: string } {
     if (!this.isConfigured()) {
       throw new AppError('Google Sign-In is not configured on this server', 503, 'GOOGLE_NOT_CONFIGURED');
     }
@@ -115,6 +124,7 @@ export class GoogleOAuthService {
       nonce,
       codeVerifier,
       consentAccepted: true,
+      flow,
       exp: Date.now() + 10 * 60 * 1000,
     });
 
@@ -210,7 +220,7 @@ export class GoogleOAuthService {
     code: string,
     state: string,
     stateCookie?: string
-  ): Promise<{ userInfo: GoogleUserInfo; consentAccepted: boolean }> {
+  ): Promise<{ userInfo: GoogleUserInfo; consentAccepted: boolean; flow: 'applicant' | 'admin' }> {
     const saved = this.verifySignedPayload<SignedStatePayload>(stateCookie);
     if (!saved || saved.state !== state) {
       throw new UnauthorizedError('Invalid or expired Google OAuth state. Please try again.');
@@ -240,7 +250,7 @@ export class GoogleOAuthService {
 
     const userInfo = await this.verifyIdToken(tokenData.id_token, saved.nonce);
     // Tokens are never stored
-    return { userInfo, consentAccepted: saved.consentAccepted };
+    return { userInfo, consentAccepted: saved.consentAccepted, flow: saved.flow || 'applicant' };
   }
 
   async handleGoogleUser(
@@ -383,6 +393,116 @@ export class GoogleOAuthService {
     return {
       status: 'LOGGED_IN' as const,
       isNewUser: true,
+      sessionToken: session.sessionToken,
+      expiresAt: session.expiresAt,
+    };
+  }
+
+  // ─── Demo Credentials Login (Part B) ────────────────────────────────────────
+
+  async listDemoAccounts() {
+    if (!this.isDemoLoginEnabled()) {
+      throw new NotFoundError('Demo login is not available.');
+    }
+
+    const demoUsers = await prisma.$queryRaw<
+      Array<{ id: string; full_name: string; email: string; gender: string | null; matrimony_id: string }>
+    >`
+      SELECT id, full_name, email, gender, matrimony_id
+      FROM users
+      WHERE is_demo = true
+      ORDER BY CASE WHEN matrimony_id = 'BNKDEM00' THEN 1 ELSE 0 END ASC, gender ASC, full_name ASC
+    `;
+
+    return {
+      demoPassword: config.DEMO_SHARED_PASSWORD,
+      accounts: demoUsers.map(
+        (u: { id: string; full_name: string; email: string; gender: string | null; matrimony_id: string }) => ({
+          id: u.id,
+          fullName: u.full_name,
+          email: u.email,
+          gender: u.gender,
+          matrimonyId: u.matrimony_id,
+        })
+      ),
+    };
+  }
+
+  async demoLogin(
+    emailInput: string,
+    passwordInput: string,
+    consentAccepted: boolean,
+    deviceInfo: DeviceInfo,
+    ipAddress?: string,
+    userAgent?: string
+  ) {
+    if (!this.isDemoLoginEnabled()) {
+      throw new NotFoundError('Demo login is not available.');
+    }
+    if (!consentAccepted) {
+      throw new BadRequestError('Please tick both consent checkboxes before signing in.');
+    }
+
+    const email = emailInput.trim().toLowerCase();
+    if (!email || !passwordInput) {
+      throw new BadRequestError('Please enter both demo email and password.');
+    }
+
+    const user = await prisma.user.findUnique({ where: { email } });
+    if (!user || !user.isDemo) {
+      throw new UnauthorizedError('Invalid demo email or password.');
+    }
+
+    if (['suspended', 'banned', 'deactivated'].includes(user.accountStatus.toLowerCase())) {
+      throw new ForbiddenError('This demo account is currently restricted.');
+    }
+
+    const passwordValid = await verifyPassword(user.passwordHash, passwordInput);
+    if (!passwordValid) {
+      throw new UnauthorizedError('Invalid demo email or password.');
+    }
+
+    const ipHash = ipAddress ? hashSha256(ipAddress) : null;
+    const userAgentHash = userAgent ? hashSha256(userAgent) : null;
+    const now = new Date();
+
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { lastLoginAt: now },
+    });
+
+    const existingTerms = await prisma.userConsent.findFirst({
+      where: { userId: user.id, consentType: 'terms', accepted: true },
+    });
+    if (!existingTerms) {
+      await prisma.userConsent.createMany({
+        data: [
+          {
+            userId: user.id,
+            consentType: 'terms',
+            version: config.TERMS_VERSION,
+            accepted: true,
+            acceptedAt: now,
+            ipHash,
+            userAgentHash,
+          },
+          {
+            userId: user.id,
+            consentType: 'privacy',
+            version: config.PRIVACY_VERSION,
+            accepted: true,
+            acceptedAt: now,
+            ipHash,
+            userAgentHash,
+          },
+        ],
+      });
+    }
+
+    const session = await sessionService.createSession(user.id, deviceInfo);
+    return {
+      status: 'LOGGED_IN' as const,
+      isNewUser: false,
       sessionToken: session.sessionToken,
       expiresAt: session.expiresAt,
     };

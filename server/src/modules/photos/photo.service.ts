@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
 import { prisma } from '../../services/prisma.js';
+import { config } from '../../config/index.js';
 import { AppError, ForbiddenError, NotFoundError } from '../../utils/errors.js';
 import { storageService } from './localPrivateStorage.js';
 import { photoScanner } from './photoScanner.js';
@@ -56,19 +57,23 @@ export class PhotoService {
     isBlurred: boolean;
     status: string;
     scanNote: string | null;
+    blurDataUrl?: string | null;
     fileSizeBytes: number;
     width: number;
     height: number;
     createdAt: Date;
     photoHash?: { duplicateFlagged: boolean } | null;
   }) {
-    const signedUrl = signPhotoUrl(photo.id, photo.userId, false);
-    const thumbnailUrl = signPhotoUrl(photo.id, photo.userId, true);
+    const signedUrl = signPhotoUrl(photo.id, photo.userId, 'large');
+    const cardUrl = signPhotoUrl(photo.id, photo.userId, 'card');
+    const thumbnailUrl = signPhotoUrl(photo.id, photo.userId, 'thumb');
     return {
       id: photo.id,
-      dataUrl: signedUrl,
+      dataUrl: cardUrl,
       url: signedUrl,
+      cardUrl,
       thumbnailUrl,
+      blurDataUrl: photo.blurDataUrl ?? null,
       isMain: photo.isMain,
       displayOrder: photo.displayOrder,
       visibility: photo.visibility as 'everyone' | 'connections' | 'private',
@@ -115,16 +120,24 @@ export class PhotoService {
       }
     }
 
-    // 3. Automated scan interface (dev stub -> pending_scan / pending manual review)
+    // 3. Automated scan interface + AUTO_APPROVE_PHOTOS setting
     const scanResult = await photoScanner.scan(processed.mainBuffer);
+    const finalStatus = config.AUTO_APPROVE_PHOTOS ? 'approved' : scanResult.status;
+    const finalNote = config.AUTO_APPROVE_PHOTOS
+      ? 'Auto-approved (pending admin moderation queue)'
+      : scanResult.note;
 
-    // 4. Store in private storage (never static public folder)
+    // 4. Store in private storage in 3 WebP sizes (large ~1280px, card ~480px, thumb ~160px)
     const fileUuid = crypto.randomUUID();
-    const storageKey = `${userId}/${fileUuid}.webp`;
+    const storageKey = `${userId}/${fileUuid}_large.webp`;
+    const cardKey = `${userId}/${fileUuid}_card.webp`;
     const thumbnailKey = `${userId}/${fileUuid}_thumb.webp`;
 
-    await storageService.putObject(storageKey, processed.mainBuffer, 'image/webp');
-    await storageService.putObject(thumbnailKey, processed.thumbnailBuffer, 'image/webp');
+    await Promise.all([
+      storageService.putObject(storageKey, processed.mainBuffer, 'image/webp'),
+      storageService.putObject(cardKey, processed.cardBuffer, 'image/webp'),
+      storageService.putObject(thumbnailKey, processed.thumbnailBuffer, 'image/webp'),
+    ]);
 
     // 5. Persist DB records in a transaction
     const isMain = existingCount === 0;
@@ -133,7 +146,9 @@ export class PhotoService {
         data: {
           userId,
           storageKey,
+          cardKey,
           thumbnailKey,
+          blurDataUrl: processed.blurDataUrl,
           mimeType: 'image/webp',
           width: processed.width,
           height: processed.height,
@@ -142,8 +157,8 @@ export class PhotoService {
           displayOrder: existingCount,
           visibility: meta.visibility,
           isBlurred: meta.isBlurred,
-          status: scanResult.status,
-          scanNote: scanResult.note,
+          status: finalStatus,
+          scanNote: finalNote,
           rightsConfirmed: true,
         },
       });
@@ -259,6 +274,9 @@ export class PhotoService {
 
     // Remove stored files from private storage
     await storageService.deleteObject(existing.storageKey);
+    if (existing.cardKey) {
+      await storageService.deleteObject(existing.cardKey);
+    }
     await storageService.deleteObject(existing.thumbnailKey);
 
     return { deleted: true, id: photoId };
@@ -266,16 +284,16 @@ export class PhotoService {
 
   /**
    * Serves a photo through an authorized, short-lived signed URL.
-   * Enforces owner access, scan status, visibility, blur, and photo access requests.
+   * Enforces owner access, block rules, scan status, visibility, blur, and photo access requests.
    */
   async serveAuthorizedPhoto(
     photoId: string,
     viewerId: string,
-    params: { exp?: string; thumb?: string; sig?: string }
+    params: { exp?: string; thumb?: string; size?: string; sig?: string }
   ): Promise<{ buffer: Buffer; contentType: string }> {
-    const { exp = '', thumb = '0', sig = '' } = params;
+    const { exp = '', thumb = '0', size, sig = '' } = params;
 
-    if (!verifyPhotoSignature(photoId, viewerId, exp, thumb, sig)) {
+    if (!verifyPhotoSignature(photoId, viewerId, exp, thumb, sig, size)) {
       throw new ForbiddenError('Photo link is invalid or has expired.');
     }
 
@@ -285,9 +303,30 @@ export class PhotoService {
     }
 
     const isOwner = photo.userId === viewerId;
-    const isConnected = false; // Step 5 connections will plug in here
+    let isConnected = false;
 
     if (!isOwner) {
+      // Blocked users never see photos
+      const block = await prisma.blockedUser.findFirst({
+        where: {
+          OR: [
+            { blockerId: viewerId, blockedId: photo.userId },
+            { blockerId: photo.userId, blockedId: viewerId },
+          ],
+        },
+        select: { id: true },
+      });
+      if (block) {
+        throw new ForbiddenError('You do not have permission to view this photo.');
+      }
+
+      const [uA, uB] = viewerId < photo.userId ? [viewerId, photo.userId] : [photo.userId, viewerId];
+      const conn = await prisma.connection.findFirst({
+        where: { userA: uA, userB: uB, status: 'ACTIVE' },
+        select: { id: true },
+      });
+      isConnected = Boolean(conn);
+
       if (photo.status !== 'approved') {
         throw new ForbiddenError('This photo is not available for viewing.');
       }
@@ -306,7 +345,18 @@ export class PhotoService {
       }
     }
 
-    const key = thumb === '1' ? photo.thumbnailKey : photo.storageKey;
+    const resolvedSize = size === 'thumb' || size === 'card' || size === 'large'
+      ? size
+      : thumb === '1'
+        ? 'thumb'
+        : 'large';
+
+    const key =
+      resolvedSize === 'thumb'
+        ? photo.thumbnailKey
+        : resolvedSize === 'card'
+          ? photo.cardKey || photo.storageKey
+          : photo.storageKey;
     let buffer: Buffer;
     try {
       buffer = await storageService.getObject(key);

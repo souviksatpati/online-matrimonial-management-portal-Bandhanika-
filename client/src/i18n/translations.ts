@@ -57,7 +57,7 @@ export const translations: Record<SupportedLanguage, TranslationDictionary> = {
       heroSubtitle:
         'No middlemen. No unwanted exposure. Just genuine connections, privacy-first matchmaking, and meaningful relationships built on mutual trust.',
       exploreBtn: 'Sign in / Sign up',
-      contactVerified: 'Contact-verified profiles',
+      contactVerified: 'Email-verified profiles',
       dpdpPrinciples: 'Built with DPDP Act privacy principles',
       reportBlockBuiltIn: 'Report and block tools built in',
     },

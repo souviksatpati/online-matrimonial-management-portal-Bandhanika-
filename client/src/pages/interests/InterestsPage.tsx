@@ -1,6 +1,8 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { interactionService, InterestItem, InterestLimits } from '../../services/interactionService.js';
+import { ProfileAvatar } from '../../components/ui/ProfileAvatar.js';
+import { ErrorRetryBanner } from '../../components/ui/ErrorRetryBanner.js';
 import { HeartHandshake, Check, X, RotateCcw, Clock } from 'lucide-react';
 
 export const InterestsPage: React.FC = () => {
@@ -9,10 +11,12 @@ export const InterestsPage: React.FC = () => {
   const [items, setItems] = useState<InterestItem[]>([]);
   const [limits, setLimits] = useState<InterestLimits | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       const [list, lim] = await Promise.all([
         interactionService.getInterests(direction, statusFilter),
@@ -20,6 +24,8 @@ export const InterestsPage: React.FC = () => {
       ]);
       setItems(list);
       setLimits(lim);
+    } catch {
+      setError('Unable to load interests right now. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -122,6 +128,8 @@ export const InterestsPage: React.FC = () => {
             <div key={n} className="h-24 rounded-2xl bg-slate-200/70 animate-pulse" />
           ))}
         </div>
+      ) : error ? (
+        <ErrorRetryBanner message={error} onRetry={load} retrying={loading} />
       ) : items.length === 0 ? (
         <div className="p-12 text-center bg-white rounded-2xl border border-slate-200 space-y-2">
           <Clock className="w-8 h-8 text-slate-300 mx-auto" />
@@ -135,32 +143,40 @@ export const InterestsPage: React.FC = () => {
               key={item.id}
               className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs"
             >
-              <div className="space-y-1 text-left">
-                <div className="flex items-center gap-2 flex-wrap">
-                  {item.profile ? (
-                    <Link
-                      to={`/profiles/${item.profile.matrimonyId}`}
-                      className="text-base font-extrabold text-slate-900 hover:text-[#C81E3D]"
-                    >
-                      {item.profile.fullName} ({item.profile.matrimonyId})
-                    </Link>
-                  ) : (
-                    <span className="text-base font-bold text-slate-700">Applicant</span>
+              <div className="flex items-start gap-3.5 text-left min-w-0">
+                <ProfileAvatar
+                  src={item.profile?.mainPhotoUrl}
+                  blurDataUrl={item.profile?.mainPhotoBlurUrl}
+                  alt={item.profile?.fullName || 'Applicant'}
+                  sizeClass="w-14 h-14 rounded-xl"
+                />
+                <div className="space-y-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {item.profile ? (
+                      <Link
+                        to={`/profiles/${item.profile.matrimonyId}`}
+                        className="text-base font-extrabold text-slate-900 hover:text-[#C81E3D]"
+                      >
+                        {item.profile.fullName} ({item.profile.matrimonyId})
+                      </Link>
+                    ) : (
+                      <span className="text-base font-bold text-slate-700">Applicant</span>
+                    )}
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">
+                      {item.status}
+                    </span>
+                  </div>
+                  {item.profile && (
+                    <p className="text-xs text-slate-500">
+                      {item.profile.age} yrs &middot; {[item.profile.city, item.profile.state].filter(Boolean).join(', ')}
+                    </p>
                   )}
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">
-                    {item.status}
-                  </span>
+                  {item.note && (
+                    <p className="text-xs text-slate-700 bg-rose-50/60 border border-rose-100 rounded-lg px-3 py-1.5 mt-1">
+                      &ldquo;{item.note}&rdquo;
+                    </p>
+                  )}
                 </div>
-                {item.profile && (
-                  <p className="text-xs text-slate-500">
-                    {item.profile.age} yrs &middot; {[item.profile.city, item.profile.state].filter(Boolean).join(', ')}
-                  </p>
-                )}
-                {item.note && (
-                  <p className="text-xs text-slate-700 bg-rose-50/60 border border-rose-100 rounded-lg px-3 py-1.5 mt-1">
-                    &ldquo;{item.note}&rdquo;
-                  </p>
-                )}
               </div>
 
               {item.status === 'PENDING' && (
@@ -188,6 +204,13 @@ export const InterestsPage: React.FC = () => {
                         title="Decline without notifying sender"
                       >
                         Quiet Decline
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBanner('Saved for later. This interest remains pending until you respond.')}
+                        className="px-3 py-2 rounded-xl text-slate-600 hover:bg-slate-100 text-xs font-semibold"
+                      >
+                        Reply later
                       </button>
                     </>
                   ) : (

@@ -472,6 +472,7 @@ model PrivacySetting {
   pauseInterests        Boolean  @default(false) @map("pause_interests")
   showOnlineStatus      Boolean  @default(true) @map("show_online_status")
   showLastSeen          Boolean  @default(true) @map("show_last_seen")
+  nameDisplay           String   @default("first_initial") @map("name_display") @db.VarChar(20) // first_initial, full_name, initials_only
   createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -534,7 +535,9 @@ model ProfilePhoto {
   id              String   @id @default(uuid())
   userId          String   @map("user_id")
   storageKey      String   @map("storage_key") @db.VarChar(255)
+  cardKey         String?  @map("card_key") @db.VarChar(255)
   thumbnailKey    String   @map("thumbnail_key") @db.VarChar(255)
+  blurDataUrl     String?  @map("blur_data_url") @db.Text
   mimeType        String   @default("image/webp") @map("mime_type") @db.VarChar(40)
   width           Int
   height          Int

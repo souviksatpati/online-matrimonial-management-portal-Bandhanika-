@@ -58,7 +58,7 @@ export const ProfilePreviewCard: React.FC<Props> = ({ draft, viewerRole = 'publi
               <h3 className="text-xl font-bold tracking-tight">{draft.fullName || 'Bandhanika Applicant'}</h3>
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">
                 <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Contact Verified</span>
+                <span>Email Verified</span>
               </span>
             </div>
 

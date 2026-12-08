@@ -336,9 +336,7 @@ export class HttpProfileService implements ProfileServiceInterface {
     // Exclude read-only/system fields and photo blobs (handled by /api/photos)
     const {
       matrimonyId: _m,
-      fullName: _fn,
       email: _e,
-      mobile: _mob,
       photos: _ph,
       photosConsent: _pc,
       profileStatus: _ps,

@@ -8,7 +8,7 @@ import { Step4Address } from '../steps/Step4Address.js';
 import { Step5Preferences } from '../steps/Step5Preferences.js';
 import { Step6Photos } from '../steps/Step6Photos.js';
 import { Step7Review } from '../steps/Step7Review.js';
-import { ArrowLeft, ArrowRight, Save, CheckCircle2, Clock, Minus, Heart } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Save, CheckCircle2, Clock, Minus, Heart, AlertCircle, Sparkles } from 'lucide-react';
 
 interface Props {
   onCancel?: () => void;
@@ -22,6 +22,7 @@ export const ProfileWizard: React.FC<Props> = ({ initialStep, onMinimise }) => {
     loading,
     saving,
     lastSaved,
+    saveError,
     errors,
     completedSteps,
     updateField,
@@ -107,7 +108,7 @@ export const ProfileWizard: React.FC<Props> = ({ initialStep, onMinimise }) => {
 
       {/* ─── Scrollable Active Step Form ─────────────────────────────── */}
       <div
-        className="flex-1 overflow-y-auto p-4 sm:p-6 focus:outline-none min-w-0"
+        className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 focus:outline-none min-w-0"
         onFocusCapture={(e) => {
           const target = e.target as HTMLElement | null;
           if (target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName)) {
@@ -158,14 +159,18 @@ export const ProfileWizard: React.FC<Props> = ({ initialStep, onMinimise }) => {
       {/* ─── Sticky Footer Controls ──────────────────────────────────── */}
       <div className="shrink-0 border-t border-amber-100/80 bg-[#FFFDF9]/95 p-3 sm:p-4 pb-safe flex flex-col sm:flex-row items-center justify-between gap-2.5 sm:gap-3">
         {/* Autosave Status Indicator */}
-        <div className="flex items-center gap-2 text-xs text-slate-500 order-2 sm:order-1">
+        <div className="flex items-center gap-2 text-xs text-slate-500 order-2 sm:order-1 min-w-0">
           {saving ? (
             <span className="flex items-center gap-1.5 text-amber-600 font-medium">
-              <Clock className="w-3.5 h-3.5 animate-spin" /> Autosaving changes...
+              <Clock className="w-3.5 h-3.5 animate-spin shrink-0" /> Saving...
+            </span>
+          ) : saveError ? (
+            <span className="flex items-center gap-1.5 text-rose-600 font-semibold truncate">
+              <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {saveError}
             </span>
           ) : lastSaved ? (
             <span className="flex items-center gap-1.5 text-emerald-600 font-medium">
-              <CheckCircle2 className="w-3.5 h-3.5" /> Draft saved ({lastSaved.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})
+              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> Saved ({lastSaved.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})
             </span>
           ) : null}
         </div>
@@ -190,19 +195,30 @@ export const ProfileWizard: React.FC<Props> = ({ initialStep, onMinimise }) => {
             className="min-h-[44px] px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs sm:text-sm font-semibold text-slate-700 transition flex items-center justify-center gap-1.5"
           >
             <Save className="w-4 h-4" />
-            <span>Save Draft</span>
+            <span>Save draft</span>
           </button>
 
           {draft.currentStep < 7 ? (
             <button
               type="button"
               onClick={nextStep}
-              className="min-h-[44px] flex-1 sm:flex-none px-5 py-2 rounded-xl bg-[#C81E3D] hover:bg-[#b01633] text-xs sm:text-sm font-bold text-white shadow-md shadow-rose-900/20 transition flex items-center justify-center gap-1.5"
+              disabled={saving}
+              className="min-h-[44px] flex-1 sm:flex-none px-5 py-2 rounded-xl bg-[#C81E3D] hover:bg-[#b01633] text-xs sm:text-sm font-bold text-white shadow-md shadow-rose-900/20 transition flex items-center justify-center gap-1.5 disabled:opacity-50"
             >
-              <span>Next Step</span>
+              <span>Next</span>
               <ArrowRight className="w-4 h-4" />
             </button>
-          ) : null}
+          ) : (
+            <button
+              type="button"
+              onClick={publishProfile}
+              disabled={saving || !draft.accuracyConfirmed}
+              className="min-h-[44px] flex-1 sm:flex-none px-5 py-2 rounded-xl bg-[#C81E3D] hover:bg-[#b01633] text-xs sm:text-sm font-bold text-white shadow-md shadow-rose-900/20 transition flex items-center justify-center gap-1.5 disabled:opacity-45 disabled:cursor-not-allowed"
+            >
+              <Sparkles className="w-4 h-4" />
+              <span>Save and confirm</span>
+            </button>
+          )}
         </div>
       </div>
     </div>

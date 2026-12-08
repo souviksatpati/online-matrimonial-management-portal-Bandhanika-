@@ -37,7 +37,7 @@ export const FaqPage: React.FC = () => {
     },
     {
       category: 'verification',
-      q: 'What does "Contact-verified" mean on Bandhanika?',
+      q: 'What does "Email-verified" mean on Bandhanika?',
       a: 'Every member must verify their mobile phone number and email address via live OTP before their profile can be activated. We do not make misleading claims like "100% verified" or "fake-free", but maintain rigorous verification tiers.',
     },
     {

@@ -61,10 +61,16 @@ export const Navbar: React.FC = () => {
     };
 
     checkDraft();
-    const interval = setInterval(checkDraft, 2000); // Poll for live header percentage updates
+    const handleProfileUpdated = (e: Event) => {
+      const detail = (e as CustomEvent<{ profileStatus?: string; completenessPercent?: number }>).detail;
+      if (!active || !detail) return;
+      if (detail.profileStatus) setProfileStatus(detail.profileStatus);
+      if (typeof detail.completenessPercent === 'number') setCompletenessPercent(detail.completenessPercent);
+    };
+    window.addEventListener('bandhanika:profile-updated', handleProfileUpdated);
     return () => {
       active = false;
-      clearInterval(interval);
+      window.removeEventListener('bandhanika:profile-updated', handleProfileUpdated);
     };
   }, [user]);
 

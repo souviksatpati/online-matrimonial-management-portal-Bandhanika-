@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { SearchCard } from '../../services/discoveryService.js';
+import { SearchCard, discoveryService } from '../../services/discoveryService.js';
 import { interactionService } from '../../services/interactionService.js';
-import { Bookmark, MapPin, Briefcase, GraduationCap, ShieldCheck, Sparkles, XCircle, User, Heart } from 'lucide-react';
+import { ProfileAvatar } from '../ui/ProfileAvatar.js';
+import { Bookmark, MapPin, Briefcase, GraduationCap, ShieldCheck, Sparkles, XCircle, Heart } from 'lucide-react';
 
 interface Props {
   profile: SearchCard;
@@ -50,36 +51,45 @@ export const ProfileCard: React.FC<Props> = ({
     }
   };
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition overflow-hidden flex flex-col justify-between">
+    <div
+      onMouseEnter={() => discoveryService.prefetchPublicProfile(profile.matrimonyId)}
+      onTouchStart={() => discoveryService.prefetchPublicProfile(profile.matrimonyId)}
+      className="bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition overflow-hidden flex flex-col justify-between"
+    >
       <div>
         {/* Photo Header */}
-        <div className="relative h-52 bg-gradient-to-br from-rose-50 to-amber-50 flex items-center justify-center overflow-hidden">
-          {profile.mainPhotoUrl ? (
-            <img
-              src={profile.mainPhotoUrl}
-              alt={profile.fullName}
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            <div className="flex flex-col items-center text-rose-300">
-              <User className="w-16 h-16" />
-              <span className="text-[11px] font-medium text-slate-400 mt-1">Photo hidden or not uploaded</span>
-            </div>
-          )}
+        <div className="relative h-56 bg-gradient-to-br from-rose-50 to-amber-50 flex items-center justify-center overflow-hidden">
+          <ProfileAvatar
+            src={profile.mainPhotoUrl}
+            blurDataUrl={profile.mainPhotoBlurUrl}
+            alt={profile.fullName}
+            sizeClass="w-full h-full"
+          />
 
-          {/* Verification Badge (Truthful) */}
-          {profile.verificationLevel >= 1 && (
-            <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/95 text-emerald-700 text-[11px] font-bold shadow-xs border border-emerald-200">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              {profile.verificationLabel}
-            </span>
-          )}
+          {/* Verification & Demo Badges */}
+          <div className="absolute top-2.5 left-2.5 flex flex-wrap items-center gap-1.5">
+            {profile.verificationLevel >= 1 && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/95 text-emerald-700 text-[11px] font-bold shadow-xs border border-emerald-200">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                {profile.verificationLabel}
+              </span>
+            )}
+            {profile.isDemo && (
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-100/95 text-amber-900 text-[10px] font-bold border border-amber-300">
+                Demo profile
+              </span>
+            )}
+          </div>
 
-          {/* Match Score Badge */}
+          {/* Match Score Badge with "why" tooltip */}
           {matchScore !== undefined && (
             <span
-              className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#C81E3D] text-white text-[11px] font-bold shadow-sm"
-              title="Preference similarity, not guaranteed compatibility"
+              className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#C81E3D] text-white text-[11px] font-bold shadow-sm cursor-help"
+              title={
+                matchedCriteria && matchedCriteria.length > 0
+                  ? `Why: ${matchedCriteria.join(', ')} · Preference similarity, not guaranteed compatibility`
+                  : 'Preference similarity, not guaranteed compatibility'
+              }
             >
               <Sparkles className="w-3 h-3" />
               {matchScore}% match{isMutual ? ' · Mutual' : ''}
@@ -115,7 +125,13 @@ export const ProfileCard: React.FC<Props> = ({
 
           <div className="space-y-1 text-xs text-slate-600">
             <p className="capitalize">
-              {[profile.maritalStatus?.replace('_', ' '), profile.religion, profile.motherTongue]
+              {[
+                profile.maritalStatus?.replace('_', ' '),
+                profile.religion,
+                profile.community,
+                profile.motherTongue,
+                profile.diet?.replace('_', ' '),
+              ]
                 .filter(Boolean)
                 .join(' · ')}
             </p>
@@ -138,6 +154,12 @@ export const ProfileCard: React.FC<Props> = ({
               </p>
             )}
           </div>
+
+          {profile.aboutExcerpt && (
+            <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed pt-0.5">
+              {profile.aboutExcerpt}
+            </p>
+          )}
 
           {matchedCriteria && matchedCriteria.length > 0 && (
             <div className="pt-1 flex flex-wrap gap-1">

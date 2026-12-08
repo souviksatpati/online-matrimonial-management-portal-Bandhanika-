@@ -48,7 +48,7 @@ const ConfigSchema = z.object({
   PRIVACY_VERSION: z.string().default('1.0'),
 
   // Notification Provider
-  NOTIFICATION_PROVIDER: z.enum(['console', 'mock', 'sms_dummy', 'email_dummy']).default('console'),
+  NOTIFICATION_PROVIDER: z.enum(['console', 'mock', 'sms_dummy', 'email_dummy', 'smtp']).default('console'),
 
   // Legal Flags & Profile Settings
   MARRIAGE_AGE_MALE_RESTRICTION: z.preprocess(
@@ -76,10 +76,23 @@ const ConfigSchema = z.object({
     .min(32, 'PHOTO_SIGNING_SECRET must be at least 32 characters')
     .default('dev_only_photo_signing_secret_32_chars_min!'),
   PHOTO_URL_TTL_SECONDS: z.coerce.number().default(300),
-  PHOTO_SCANNER_PROVIDER: z.enum(['manual_stub', 'external']).default('manual_stub'),
+  PHOTO_SCANNER_PROVIDER: z.enum(['manual_stub', 'sharp_local', 'external']).default('manual_stub'),
+  AUTO_APPROVE_PHOTOS: z.preprocess(
+    (val) => val === 'true' || val === true,
+    z.boolean().default(true)
+  ),
+  S3_BUCKET: z.string().optional().default(''),
+  S3_REGION: z.string().optional().default('auto'),
+  S3_ENDPOINT: z.string().optional().default(''),
+  S3_ACCESS_KEY_ID: z.string().optional().default(''),
+  S3_SECRET_ACCESS_KEY: z.string().optional().default(''),
 
   // Verification & Delegate Policies (Step 8, D12)
   VERIFICATION_PROVIDER: z.enum(['manual_review', 'licensed_vendor']).default('manual_review'),
+  ALLOW_MANUAL_VERIFICATION_IN_PROD: z.preprocess(
+    (val) => val === 'true' || val === true,
+    z.boolean().default(false)
+  ),
   VERIFICATION_REVERIFY_MONTHS: z.coerce.number().int().min(1).default(24),
   VERIFICATION_SELFIE_RETENTION_HOURS: z.coerce.number().int().min(0).default(24),
   VERIFICATION_RETENTION_CHECK_INTERVAL_MINUTES: z.coerce.number().int().min(1).default(60),
@@ -118,6 +131,20 @@ const ConfigSchema = z.object({
     (val) => val === 'true' || val === true,
     z.boolean().default(false)
   ),
+
+  // Demo Credentials & Admin Access (Part B)
+  DEMO_LOGIN_ENABLED: z.preprocess(
+    (val) => val === 'true' || val === true,
+    z.boolean().default(false)
+  ),
+  DEMO_SHARED_PASSWORD: z.string().optional().default(''),
+  SHOW_DEMO_PROFILES_TO_REAL_USERS: z.preprocess(
+    (val) => val === 'true' || val === true,
+    z.boolean().default(false)
+  ),
+  ADMIN_ALLOWED_EMAILS: z.string().optional().default(''),
+  DEMO_ADMIN_PASSWORD: z.string().optional().default(''),
+  HEALTH_SECRET: z.string().optional().default(''),
 });
 
 export type AppConfig = z.infer<typeof ConfigSchema>;
@@ -161,8 +188,12 @@ if (
   process.exit(1);
 }
 
-if (config.NODE_ENV === 'production' && config.VERIFICATION_PROVIDER === 'manual_review') {
-  console.error('CRITICAL: Manual verification review is a development provider and cannot run in production.');
+if (
+  config.NODE_ENV === 'production' &&
+  config.VERIFICATION_PROVIDER === 'manual_review' &&
+  !config.ALLOW_MANUAL_VERIFICATION_IN_PROD
+) {
+  console.error('CRITICAL: Manual verification review is a development provider unless ALLOW_MANUAL_VERIFICATION_IN_PROD=true.');
   process.exit(1);
 }
 

@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { discoveryService } from '../../services/discoveryService.js';
 import { interactionService } from '../../services/interactionService.js';
-import { ArrowLeft, Bookmark, MapPin, Briefcase, GraduationCap, ShieldCheck, Users, User, Heart, ChevronLeft, ChevronRight } from 'lucide-react';
+import { api } from '../../services/api.js';
+import { ArrowLeft, Bookmark, MapPin, Briefcase, GraduationCap, ShieldCheck, Users, User, Heart, ChevronLeft, ChevronRight, Flag, Ban, Sparkles } from 'lucide-react';
 import { useSeoMeta } from '../../utils/useSeoMeta.js';
 
 export const PublicProfilePage: React.FC = () => {
@@ -171,7 +172,14 @@ export const PublicProfilePage: React.FC = () => {
           <div className="md:col-span-2 p-6 sm:p-8 space-y-6 text-left">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <h1 className="text-2xl font-extrabold text-slate-900">{profile.fullName}</h1>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="text-2xl font-extrabold text-slate-900">{profile.fullName}</h1>
+                  {profile.isDemo && (
+                    <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-bold">
+                      Demo profile
+                    </span>
+                  )}
+                </div>
                 <p className="text-sm text-slate-500 font-medium mt-0.5">
                   {profile.matrimonyId} &middot; {profile.age} yrs &middot;{' '}
                   <span className="capitalize">{profile.maritalStatus?.replace('_', ' ')}</span>
@@ -306,8 +314,72 @@ export const PublicProfilePage: React.FC = () => {
               </div>
             )}
 
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
-              Contact details (phone &amp; email) stay private by default and are never shown without explicit consent after mutual acceptance.
+            {profile.partnerPreferenceSummary && (
+              <div className="pt-2 border-t border-slate-100 text-xs space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-bold text-slate-800 flex items-center gap-1.5">
+                    <Sparkles className="w-4 h-4 text-rose-600" /> Partner Preferences
+                  </h3>
+                  {profile.partnerPreferenceSummary.totalCriteriaCount > 0 && (
+                    <span className="px-2.5 py-0.5 rounded-full bg-rose-50 text-[#C81E3D] font-bold border border-rose-200">
+                      You match {profile.partnerPreferenceSummary.youMatchCount} of{' '}
+                      {profile.partnerPreferenceSummary.totalCriteriaCount}
+                    </span>
+                  )}
+                </div>
+                <p className="text-slate-600">
+                  Age {profile.partnerPreferenceSummary.ageMin ?? '18'}–{profile.partnerPreferenceSummary.ageMax ?? '60'}
+                  {profile.partnerPreferenceSummary.heightMinCm
+                    ? ` · Height ${profile.partnerPreferenceSummary.heightMinCm}–${profile.partnerPreferenceSummary.heightMaxCm} cm`
+                    : ''}
+                </p>
+                {profile.partnerPreferenceSummary.expectations && (
+                  <p className="text-slate-600">{profile.partnerPreferenceSummary.expectations}</p>
+                )}
+              </div>
+            )}
+
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <span>
+                Contact details (phone &amp; email) stay private by default and are never shown without explicit consent after mutual acceptance.
+              </span>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const reason = window.prompt('Reason for reporting this profile (e.g. spam, fake, harassment):');
+                    if (!reason?.trim()) return;
+                    try {
+                      await api.post('/reports', {
+                        reportedUserId: profile.userId,
+                        category: 'other',
+                        description: reason.trim(),
+                      });
+                      setInterestFeedback('Report submitted. Thank you for keeping Bandhanika safe.');
+                    } catch {
+                      setInterestFeedback('Could not submit report right now.');
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-semibold"
+                >
+                  <Flag className="w-3.5 h-3.5" /> Report
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (!window.confirm('Block this member? Neither of you will see each other again.')) return;
+                    try {
+                      await api.post(`/blocks/${profile.userId}`, { reason: 'user_blocked' });
+                      setError('You have blocked this profile.');
+                    } catch {
+                      setInterestFeedback('Could not block this profile.');
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 font-semibold"
+                >
+                  <Ban className="w-3.5 h-3.5" /> Block
+                </button>
+              </div>
             </div>
           </div>
         </div>

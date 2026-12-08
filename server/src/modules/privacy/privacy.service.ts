@@ -8,6 +8,7 @@ export interface PrivacyUpdateInput {
   pauseInterests?: boolean;
   showOnlineStatus?: boolean;
   showLastSeen?: boolean;
+  nameDisplay?: 'first_initial' | 'full_name' | 'initials_only';
   profileViewVisibility?: boolean;
   contactVisibility?: 'only_me' | 'connections';
   weightVisibility?: 'everyone' | 'connections' | 'only_me';
@@ -56,6 +57,7 @@ export class PrivacyService {
           ...(typeof input.pauseInterests === 'boolean' && { pauseInterests: input.pauseInterests }),
           ...(typeof input.showOnlineStatus === 'boolean' && { showOnlineStatus: input.showOnlineStatus }),
           ...(typeof input.showLastSeen === 'boolean' && { showLastSeen: input.showLastSeen }),
+          ...(input.nameDisplay && { nameDisplay: input.nameDisplay }),
           ...(typeof input.profileViewVisibility === 'boolean' && { profileViewVisibility: input.profileViewVisibility }),
           ...(input.contactVisibility && { contactVisibility: input.contactVisibility }),
           ...(input.weightVisibility && { weightVisibility: input.weightVisibility }),

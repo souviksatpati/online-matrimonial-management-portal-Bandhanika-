@@ -5,7 +5,12 @@ import {
   GOOGLE_OAUTH_COOKIE,
 } from './googleOAuth.service.js';
 import { sessionService } from '../session/session.service.js';
+import { adminAuthService } from '../admin/admin.auth.service.js';
+import { AuthorizationError, ConflictError, BadRequestError } from '../../utils/errors.js';
 import { config } from '../../config/index.js';
+import { prisma } from '../../services/prisma.js';
+import { hashPassword } from '../../utils/password.js';
+import { generateMatrimonyId } from '../../utils/matrimonyId.js';
 import { CONSTANTS } from '../../config/constants.js';
 import { generateCsrfToken } from '../../middleware/csrf.js';
 import { hashSha256 } from '../../utils/crypto.js';
@@ -51,6 +56,96 @@ export class AuthController {
       res.status(201).json({
         success: true,
         data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // 1b. Simple Email + Password Registration (creates account & signs in immediately)
+  async emailRegister(req: Request, res: Response, next: NextFunction) {
+    try {
+      const { fullName, email, password, termsAccepted, privacyAccepted } = req.body as {
+        fullName?: string;
+        email?: string;
+        password?: string;
+        termsAccepted?: boolean;
+        privacyAccepted?: boolean;
+      };
+
+      if (!termsAccepted || !privacyAccepted) {
+        throw new BadRequestError('Please tick both consent checkboxes before registering.');
+      }
+      const cleanName = (fullName || '').trim();
+      const cleanEmail = (email || '').trim().toLowerCase();
+      if (cleanName.length < 2) {
+        throw new BadRequestError('Full name must be at least 2 characters.');
+      }
+      if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        throw new BadRequestError('Please enter a valid email address.');
+      }
+      if (!password || password.length < 8) {
+        throw new BadRequestError('Password must be at least 8 characters long.');
+      }
+
+      const existing = await prisma.user.findUnique({ where: { email: cleanEmail } });
+      if (existing) {
+        throw new ConflictError('An account with this email already exists. Please sign in instead.');
+      }
+
+      const passwordHash = await hashPassword(password);
+      const matrimonyId = generateMatrimonyId();
+      const now = new Date();
+      const ipAddress = req.ip || req.socket.remoteAddress;
+      const userAgent = req.get('user-agent');
+      const ipHash = ipAddress ? hashSha256(ipAddress) : null;
+      const userAgentHash = userAgent ? hashSha256(userAgent) : null;
+
+      const created = await prisma.$transaction(async (tx: typeof prisma) => {
+        const u = await tx.user.create({
+          data: {
+            matrimonyId,
+            fullName: cleanName,
+            email: cleanEmail,
+            passwordHash,
+            accountStatus: 'ACTIVE',
+            emailVerified: true,
+            mobileVerified: false,
+            verificationLevel: 1,
+            lastLoginAt: now,
+          },
+        });
+        await tx.userConsent.createMany({
+          data: [
+            {
+              userId: u.id,
+              consentType: 'terms',
+              version: config.TERMS_VERSION,
+              accepted: true,
+              acceptedAt: now,
+              ipHash,
+              userAgentHash,
+            },
+            {
+              userId: u.id,
+              consentType: 'privacy',
+              version: config.PRIVACY_VERSION,
+              accepted: true,
+              acceptedAt: now,
+              ipHash,
+              userAgentHash,
+            },
+          ],
+        });
+        return u;
+      });
+
+      const deviceInfo = getDeviceInfo(req);
+      const session = await sessionService.createSession(created.id, deviceInfo);
+      res.cookie(CONSTANTS.SESSION_COOKIE_NAME, session.sessionToken, getSessionCookieOptions());
+      res.status(201).json({
+        success: true,
+        data: { expiresAt: session.expiresAt },
       });
     } catch (error) {
       next(error);
@@ -315,6 +410,7 @@ export class AuthController {
       data: {
         googleEnabled: googleOAuthService.isConfigured(),
         devLoginEnabled: googleOAuthService.isDevLoginEnabled(),
+        demoLoginEnabled: googleOAuthService.isDemoLoginEnabled(),
       },
     });
   }
@@ -364,11 +460,32 @@ export class AuthController {
     }
 
     try {
-      const { userInfo, consentAccepted } = await googleOAuthService.exchangeCodeForUserInfo(
+      const { userInfo, consentAccepted, flow } = await googleOAuthService.exchangeCodeForUserInfo(
         code,
         state,
         stateCookie
       );
+
+      if (flow === 'admin') {
+        try {
+          const { token } = await adminAuthService.loginWithGoogle(userInfo.email, userInfo.name, req);
+          const cookieName = config.ADMIN_COOKIE_NAME || 'bandhanika_admin_session';
+          const ttlHours = config.ADMIN_SESSION_TTL_HOURS || 8;
+          res.cookie(cookieName, token, {
+            httpOnly: true,
+            secure: config.NODE_ENV === 'production',
+            sameSite: 'lax',
+            maxAge: ttlHours * 3600 * 1000,
+            path: '/',
+          });
+          res.redirect(`${config.CLIENT_APP_URL}/admin/dashboard`);
+        } catch (adminErr) {
+          const errCode = adminErr instanceof AuthorizationError ? 'not_admin_account' : 'google_auth_failed';
+          res.redirect(`${config.CLIENT_APP_URL}/admin/login?error=${errCode}`);
+        }
+        return;
+      }
+
       const deviceInfo = getDeviceInfo(req);
       const result = await googleOAuthService.handleGoogleUser(userInfo, deviceInfo, {
         consentAccepted,
@@ -388,7 +505,46 @@ export class AuthController {
     }
   }
 
-  // 19. Dev-Only User Picker (GET /api/auth/dev-users)
+  // 19. Demo Accounts List (GET /api/auth/demo-accounts)
+  async getDemoAccounts(_req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await googleOAuthService.listDemoAccounts();
+      res.json({ success: true, data });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // 20. Demo Credentials Login (POST /api/auth/demo-login)
+  async demoLogin(req: Request, res: Response, next: NextFunction) {
+    try {
+      const { email, password, termsAccepted, privacyAccepted } = req.body as {
+        email?: string;
+        password?: string;
+        termsAccepted?: boolean;
+        privacyAccepted?: boolean;
+      };
+      const deviceInfo = getDeviceInfo(req);
+      const result = await googleOAuthService.demoLogin(
+        email || '',
+        password || '',
+        Boolean(termsAccepted && privacyAccepted),
+        deviceInfo,
+        req.ip || req.socket.remoteAddress,
+        req.get('user-agent')
+      );
+
+      res.cookie(CONSTANTS.SESSION_COOKIE_NAME, result.sessionToken, getSessionCookieOptions());
+      res.json({
+        success: true,
+        data: { expiresAt: result.expiresAt },
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // 21. Dev-Only User Picker (GET /api/auth/dev-users)
   async getDevUsers(_req: Request, res: Response, next: NextFunction) {
     try {
       const users = await googleOAuthService.listDevUsers();

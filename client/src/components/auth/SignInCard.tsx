@@ -1,9 +1,20 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Eye, EyeOff } from 'lucide-react';
 import { Alert } from '../ui/Alert.js';
+import { api } from '../../services/api.js';
+import { useAuth } from '../../context/AuthContext.js';
 
 interface SignInCardProps {
   compact?: boolean;
+}
+
+interface DemoAccount {
+  id: string;
+  fullName: string;
+  email: string;
+  gender: string | null;
+  matrimonyId: string;
 }
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -17,10 +28,32 @@ const ERROR_MESSAGES: Record<string, string> = {
 
 export const SignInCard: React.FC<SignInCardProps> = ({ compact = false }) => {
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const { checkAuth } = useAuth();
 
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  // Manual Email & Password login/register
+  const [emailExpanded, setEmailExpanded] = useState(false);
+  const [isRegisterMode, setIsRegisterMode] = useState(false);
+  const [fullName, setFullName] = useState('');
+  const [manualEmail, setManualEmail] = useState('');
+  const [manualPassword, setManualPassword] = useState('');
+  const [showManualPassword, setShowManualPassword] = useState(false);
+  const [manualSubmitting, setManualSubmitting] = useState(false);
+
+  // Demo credentials login
+  const [demoEnabled, setDemoEnabled] = useState(false);
+  const [demoExpanded, setDemoExpanded] = useState(false);
+  const [demoAccounts, setDemoAccounts] = useState<DemoAccount[]>([]);
+  const [demoSharedPassword, setDemoSharedPassword] = useState('');
+  const [demoEmail, setDemoEmail] = useState('');
+  const [demoPassword, setDemoPassword] = useState('');
+  const [showDemoPassword, setShowDemoPassword] = useState(false);
+  const [demoSubmitting, setDemoSubmitting] = useState(false);
 
   const canProceed = termsAccepted && privacyAccepted;
 
@@ -31,6 +64,51 @@ export const SignInCard: React.FC<SignInCardProps> = ({ compact = false }) => {
     }
   }, [searchParams]);
 
+  useEffect(() => {
+    let active = true;
+    api
+      .get('/auth/config')
+      .then((res) => {
+        if (active && res.data?.data?.demoLoginEnabled) {
+          setDemoEnabled(true);
+        }
+      })
+      .catch(() => {
+        // Ignore if auth config unavailable
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!demoEnabled || !demoExpanded) return;
+    let active = true;
+    api
+      .get('/auth/demo-accounts')
+      .then((res) => {
+        if (!active) return;
+        const data = res.data?.data;
+        const accounts: DemoAccount[] = data?.accounts || [];
+        const pw: string = data?.demoPassword || '';
+        setDemoAccounts(accounts);
+        setDemoSharedPassword(pw);
+        // Auto-fill the first demo ID and password when opening Demo option
+        if (!demoEmail && accounts.length > 0) {
+          setDemoEmail(accounts[0]!.email);
+        }
+        if (!demoPassword && pw) {
+          setDemoPassword(pw);
+        }
+      })
+      .catch(() => {
+        // Ignore
+      });
+    return () => {
+      active = false;
+    };
+  }, [demoEnabled, demoExpanded, demoEmail, demoPassword]);
+
   const handleGoogleContinue = () => {
     if (!canProceed) {
       setError('Please tick both consent checkboxes before continuing.');
@@ -40,9 +118,91 @@ export const SignInCard: React.FC<SignInCardProps> = ({ compact = false }) => {
     window.location.href = '/api/auth/google?termsAccepted=true&privacyAccepted=true';
   };
 
+  const handleManualSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canProceed) {
+      setError('Please tick both consent checkboxes before continuing.');
+      return;
+    }
+    if (!manualEmail.trim() || !manualPassword) {
+      setError('Please enter both email and password.');
+      return;
+    }
+    setError(null);
+    setSuccessMsg(null);
+    setManualSubmitting(true);
+    try {
+      if (isRegisterMode) {
+        if (!fullName.trim() || fullName.trim().length < 2) {
+          setError('Please enter your full name (at least 2 characters).');
+          setManualSubmitting(false);
+          return;
+        }
+        await api.post('/auth/email-register', {
+          fullName: fullName.trim(),
+          email: manualEmail.trim(),
+          password: manualPassword,
+          termsAccepted: true,
+          privacyAccepted: true,
+        });
+        await checkAuth();
+        navigate('/dashboard');
+      } else {
+        await api.post('/auth/login', {
+          email: manualEmail.trim(),
+          password: manualPassword,
+        });
+        await checkAuth();
+        navigate('/dashboard');
+      }
+    } catch (err: any) {
+      setError(
+        err?.response?.data?.error?.message ||
+          (isRegisterMode
+            ? 'Could not create account. Please check your details.'
+            : 'Invalid email or password. If you are a new user, click "New user? Register".')
+      );
+    } finally {
+      setManualSubmitting(false);
+    }
+  };
+
+  const handleDemoSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canProceed) {
+      setError('Please tick both consent checkboxes before signing in.');
+      return;
+    }
+    if (!demoEmail.trim() || !demoPassword) {
+      setError('Please enter both demo email and password.');
+      return;
+    }
+    setError(null);
+    setSuccessMsg(null);
+    setDemoSubmitting(true);
+    try {
+      await api.post('/auth/demo-login', {
+        email: demoEmail.trim(),
+        password: demoPassword,
+        termsAccepted: true,
+        privacyAccepted: true,
+      });
+      await checkAuth();
+      navigate('/dashboard');
+    } catch (err: any) {
+      setError(
+        err?.response?.data?.error?.message ||
+          'Invalid demo email or password. Please check and try again.'
+      );
+    } finally {
+      setDemoSubmitting(false);
+    }
+  };
+
   return (
     <div className={compact ? 'space-y-3' : 'space-y-4'}>
       {error && <Alert type="error" message={error} />}
+      {successMsg && <Alert type="success" message={successMsg} />}
 
       <div className={compact ? 'space-y-2.5' : 'space-y-3'}>
         <label className="flex items-start gap-3 cursor-pointer text-left min-h-[44px] py-1.5 rounded-lg hover:bg-slate-50/70">
@@ -105,6 +265,209 @@ export const SignInCard: React.FC<SignInCardProps> = ({ compact = false }) => {
         </svg>
         <span>Continue with Google</span>
       </button>
+
+      {/* Divider + Manual Email/Password & Demo Credentials Links */}
+      <div className="pt-1 space-y-2.5">
+        <div className="flex items-center gap-3 text-xs text-slate-400">
+          <span className="h-px flex-1 bg-slate-200" />
+          <span>or</span>
+          <span className="h-px flex-1 bg-slate-200" />
+        </div>
+
+        <div className="flex flex-wrap items-center justify-center gap-4">
+          <button
+            type="button"
+            onClick={() => {
+              setEmailExpanded((prev) => !prev);
+              setDemoExpanded(false);
+            }}
+            className="text-xs font-semibold text-slate-700 hover:text-rose-700 underline underline-offset-2"
+          >
+            {emailExpanded ? 'Hide email login' : 'Sign in with email & password'}
+          </button>
+
+          {demoEnabled && (
+            <button
+              type="button"
+              onClick={() => {
+                setDemoExpanded((prev) => !prev);
+                setEmailExpanded(false);
+              }}
+              className="text-xs font-semibold text-rose-700 hover:text-rose-800 underline underline-offset-2"
+            >
+              {demoExpanded ? 'Hide demo credentials' : 'Use demo credentials'}
+            </button>
+          )}
+        </div>
+
+        {/* Manual Email & Password Form */}
+        {emailExpanded && (
+          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-3 text-left">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-bold text-slate-800">
+                {isRegisterMode ? 'Register with Email' : 'Member Email Sign-In'}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsRegisterMode((prev) => !prev);
+                  setError(null);
+                  setSuccessMsg(null);
+                }}
+                className="text-[11px] font-semibold text-rose-700 hover:text-rose-800 underline"
+              >
+                {isRegisterMode ? 'Already registered? Sign in' : 'New user? Register'}
+              </button>
+            </div>
+
+            <form onSubmit={handleManualSubmit} className="space-y-2.5">
+              {isRegisterMode && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Full Name</label>
+                  <input
+                    type="text"
+                    required
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="Enter your full name"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500"
+                  />
+                </div>
+              )}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Email Address</label>
+                <input
+                  type="email"
+                  required
+                  value={manualEmail}
+                  onChange={(e) => setManualEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Password</label>
+                <div className="relative">
+                  <input
+                    type={showManualPassword ? 'text' : 'password'}
+                    required
+                    value={manualPassword}
+                    onChange={(e) => setManualPassword(e.target.value)}
+                    placeholder={isRegisterMode ? 'At least 8 characters' : 'Enter your password'}
+                    className="w-full px-3 py-2 pr-10 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowManualPassword((prev) => !prev)}
+                    aria-label={showManualPassword ? 'Hide password' : 'Show password'}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-500 hover:text-slate-800"
+                  >
+                    {showManualPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+              <button
+                type="submit"
+                disabled={manualSubmitting || !canProceed}
+                className="w-full min-h-[42px] py-2 px-4 rounded-lg bg-[#C81E3D] hover:bg-[#9F1239] text-white text-sm font-semibold transition disabled:opacity-45 disabled:cursor-not-allowed"
+              >
+                {manualSubmitting
+                  ? isRegisterMode
+                    ? 'Creating account...'
+                    : 'Signing in...'
+                  : isRegisterMode
+                    ? 'Create account & Sign in'
+                    : 'Sign in'}
+              </button>
+            </form>
+          </div>
+        )}
+
+        {/* Demo Credentials Panel */}
+        {demoEnabled && demoExpanded && (
+          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-3 text-left">
+            <p className="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+              Demo accounts for testing only (ID &amp; password pre-filled)
+            </p>
+
+            <form onSubmit={handleDemoSubmit} className="space-y-2.5">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Demo Email</label>
+                <input
+                  type="email"
+                  value={demoEmail}
+                  onChange={(e) => setDemoEmail(e.target.value)}
+                  placeholder="demo.new@bandhanika.example"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Demo Password</label>
+                <div className="relative">
+                  <input
+                    type={showDemoPassword ? 'text' : 'password'}
+                    value={demoPassword}
+                    onChange={(e) => setDemoPassword(e.target.value)}
+                    placeholder="Enter demo password"
+                    className="w-full px-3 py-2 pr-10 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowDemoPassword((prev) => !prev)}
+                    aria-label={showDemoPassword ? 'Hide demo password' : 'Show demo password'}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-500 hover:text-slate-800"
+                  >
+                    {showDemoPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+              <button
+                type="submit"
+                disabled={demoSubmitting || !canProceed}
+                className="w-full min-h-[42px] py-2 px-4 rounded-lg bg-[#C81E3D] hover:bg-[#9F1239] text-white text-sm font-semibold transition disabled:opacity-45 disabled:cursor-not-allowed"
+              >
+                {demoSubmitting ? 'Signing in...' : 'Login with Demo Account'}
+              </button>
+            </form>
+
+            {demoAccounts.length > 0 && (
+              <div className="pt-2 border-t border-slate-200 space-y-1.5">
+                {demoSharedPassword && (
+                  <p className="text-[11px] text-slate-600">
+                    Shared demo password:{' '}
+                    <code className="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono text-slate-900">
+                      {demoSharedPassword}
+                    </code>
+                  </p>
+                )}
+                <div className="max-h-36 overflow-y-auto space-y-1 pr-1">
+                  {demoAccounts.map((acc) => (
+                    <div
+                      key={acc.id}
+                      className="flex items-center justify-between gap-2 text-xs bg-white border border-slate-200 rounded-lg px-2.5 py-1.5"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-semibold text-slate-800 truncate">{acc.fullName}</p>
+                        <p className="text-[11px] text-slate-500 truncate">{acc.email}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDemoEmail(acc.email);
+                          if (demoSharedPassword) setDemoPassword(demoSharedPassword);
+                        }}
+                        className="px-2.5 py-1 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold text-[11px] shrink-0"
+                      >
+                        fill
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 };

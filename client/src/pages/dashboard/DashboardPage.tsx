@@ -1,8 +1,10 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, Suspense } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.js';
 import { useProfileDraft } from '../../features/profile/hooks/useProfileDraft.js';
-import { ProfileWizard } from '../../features/profile/components/ProfileWizard.js';
+const ProfileWizard = React.lazy(() =>
+  import('../../features/profile/components/ProfileWizard.js').then((m) => ({ default: m.ProfileWizard }))
+);
 import {
   UserPlus,
   Pencil,
@@ -223,6 +225,11 @@ export const DashboardPage: React.FC = () => {
                 <p className="text-xs sm:text-sm text-slate-700 mt-0.5 font-medium">
                   Your contact details stay private by default.
                 </p>
+                {isPublishedState && draft.lastSavedAt && (
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    Last updated {new Date(draft.lastSavedAt).toLocaleDateString()}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -264,16 +271,23 @@ export const DashboardPage: React.FC = () => {
           role="dialog"
           aria-modal="true"
           aria-label="Profile Details Wizard"
-          className="fixed inset-0 md:inset-y-0 md:right-0 md:left-auto md:top-14 z-50 md:z-30 w-full md:w-[min(640px,90vw)] bg-[#FFFDF9] md:border-l border-amber-200 shadow-2xl flex flex-col overflow-hidden text-slate-900"
-          style={{ height: '100dvh' }}
+          className="fixed inset-0 md:inset-y-0 md:right-0 md:left-auto md:top-14 z-50 md:z-30 w-full md:w-[min(640px,90vw)] h-[100dvh] md:h-[calc(100dvh-56px)] bg-[#FFFDF9] md:border-l border-amber-200 shadow-2xl flex flex-col overflow-hidden text-slate-900"
         >
-          <ProfileWizard
-            initialStep={targetStep}
-            onMinimise={() => {
-              setIsExpanded(false);
-              triggerButtonRef.current?.focus();
-            }}
-          />
+          <Suspense
+            fallback={
+              <div className="flex-1 flex items-center justify-center text-sm text-slate-500">
+                Loading details form...
+              </div>
+            }
+          >
+            <ProfileWizard
+              initialStep={targetStep}
+              onMinimise={() => {
+                setIsExpanded(false);
+                triggerButtonRef.current?.focus();
+              }}
+            />
+          </Suspense>
         </div>
       )}
     </div>

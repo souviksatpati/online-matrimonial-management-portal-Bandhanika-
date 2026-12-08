@@ -81,7 +81,7 @@ describe('VerificationService', () => {
     const result = await service.getStatus('owner-1');
 
     expect(result.level).toBe(1);
-    expect(result.badges).toEqual(['Contact verified']);
+    expect(result.badges).toEqual(['Email verified']);
     expect(prismaMock.user.update).toHaveBeenCalledWith({
       where: { id: 'owner-1' },
       data: { verificationLevel: 1 },

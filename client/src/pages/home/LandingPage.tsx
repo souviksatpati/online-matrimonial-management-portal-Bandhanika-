@@ -14,8 +14,13 @@ import {
   LogOut,
   X,
 } from 'lucide-react';
-import floralBackdropImg from '../../assets/header-floral-backdrop.png';
-import cleanForegroundImg from '../../assets/subhasis-hero.webp';
+import sou1280Avif from '../../assets/sou-1280.avif';
+import sou1920Avif from '../../assets/sou-1920.avif';
+import sou2560Avif from '../../assets/sou-2560.avif';
+import sou1280Webp from '../../assets/sou-1280.webp';
+import sou1920Webp from '../../assets/sou-1920.webp';
+import sou2560Webp from '../../assets/sou-2560.webp';
+import souFallbackPng from '../../assets/sou.png';
 import logoImg from '../../assets/brand/logo.png';
 import { useSeoMeta } from '../../utils/useSeoMeta.js';
 
@@ -68,7 +73,7 @@ export const LandingPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:flex-wrap items-start sm:items-center gap-y-2 gap-x-4 text-[13px] sm:text-xs text-white/95 font-semibold [text-shadow:_0_1px_4px_rgba(0,0,0,0.75)]">
         <div className="flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-          <span>Contact-verified profiles</span>
+          <span>Email-verified profiles</span>
         </div>
         <div className="flex items-center gap-2">
           <Lock className="w-4 h-4 text-rose-300 shrink-0" />
@@ -83,7 +88,7 @@ export const LandingPage: React.FC = () => {
   );
 
   const renderFooter = () => (
-    <footer className="relative z-20 shrink-0 w-full px-4 md:px-8 lg:px-12 xl:px-16 pb-safe pt-2 text-xs text-white/90 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 bg-[#2b0612] md:bg-transparent">
+    <footer className="relative z-20 shrink-0 w-full px-4 md:px-8 lg:px-12 xl:px-16 pb-safe pt-2 text-xs text-white/90 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 bg-[#4a0e21] md:bg-transparent">
       <div className="flex flex-wrap items-center gap-x-2.5 md:gap-x-4 gap-y-0 text-white/85 [text-shadow:_0_1px_4px_rgba(0,0,0,0.8)]">
         <Link to="/how-it-works" className="inline-flex items-center min-h-[44px] md:min-h-0 px-1 hover:text-white underline underline-offset-4">
           How It Works
@@ -114,7 +119,7 @@ export const LandingPage: React.FC = () => {
   );
 
   return (
-    <div className="relative min-h-[100dvh] min-h-[100svh] md:h-svh md:overflow-hidden w-full overflow-x-clip flex flex-col justify-between bg-[#2b0612]">
+    <div className="relative min-h-[100dvh] min-h-[100svh] md:h-svh md:overflow-hidden w-full overflow-x-clip flex flex-col justify-between bg-[#4a0e21]">
       {signedOutNotice && (
         <div
           role="status"
@@ -132,31 +137,36 @@ export const LandingPage: React.FC = () => {
         </div>
       )}
 
-      {/* ═══ DESKTOP & TABLET (md+) BACKGROUND + SCRIM (Unchanged) ═══ */}
-      <div className="hidden md:block absolute inset-0 z-0 overflow-hidden pointer-events-none select-none">
-        <img
-          src={floralBackdropImg}
-          alt=""
-          fetchPriority="high"
-          className="absolute inset-0 h-full w-full object-cover object-left"
-        />
-        <img
-          src={cleanForegroundImg}
-          alt="Wedding couple ceremony"
-          fetchPriority="high"
-          className="absolute right-0 top-0 h-full w-[64%] object-cover object-[50%_14%]"
-          style={{
-            maskImage: 'linear-gradient(to right, transparent 0%, black 10%, black 100%)',
-            WebkitMaskImage: 'linear-gradient(to right, transparent 0%, black 10%, black 100%)',
-          }}
-        />
+      {/* ═══ DESKTOP & TABLET (md+) SHARP HERO PHOTO + MAROON TEXT GRADIENT ═══ */}
+      <div className="hidden md:block absolute inset-0 z-0 overflow-hidden pointer-events-none select-none bg-[#4a0e21]">
+        <picture>
+          <source
+            type="image/avif"
+            srcSet={`${sou1280Avif} 1280w, ${sou1920Avif} 1920w, ${sou2560Avif} 2560w`}
+            sizes="62vw"
+          />
+          <source
+            type="image/webp"
+            srcSet={`${sou1280Webp} 1280w, ${sou1920Webp} 1920w, ${sou2560Webp} 2560w`}
+            sizes="62vw"
+          />
+          <img
+            src={souFallbackPng}
+            alt="Indian wedding couple smiling together"
+            width={1344}
+            height={756}
+            fetchPriority="high"
+            decoding="async"
+            className="absolute right-0 top-0 h-full w-[62%] object-cover object-[42%_18%]"
+          />
+        </picture>
       </div>
 
       <div
         className="hidden md:block absolute inset-0 z-10 pointer-events-none"
         style={{
           background:
-            'linear-gradient(to right, rgba(43, 6, 18, 0.94) 0%, rgba(43, 6, 18, 0.84) 36%, rgba(43, 6, 18, 0.52) 45%, rgba(43, 6, 18, 0) 56%)',
+            'linear-gradient(to right, #531227 0%, #4a0e21 37%, rgba(74, 14, 33, 0.72) 42%, rgba(74, 14, 33, 0) 49%)',
         }}
         aria-hidden="true"
       />
@@ -164,16 +174,31 @@ export const LandingPage: React.FC = () => {
       {/* ═══ MOBILE (< md): PHOTO ON TOP + TEXT BELOW ═══ */}
       <div className="md:hidden flex flex-col flex-1">
         <div className="relative w-full h-[46svh] min-h-[250px] max-h-[430px] overflow-hidden shrink-0">
-          <img
-            src={cleanForegroundImg}
-            alt="Indian wedding couple smiling together"
-            fetchPriority="high"
-            className="w-full h-full object-cover object-[50%_12%]"
-          />
+          <picture>
+            <source
+              type="image/avif"
+              srcSet={`${sou1280Avif} 1280w, ${sou1920Avif} 1920w`}
+              sizes="100vw"
+            />
+            <source
+              type="image/webp"
+              srcSet={`${sou1280Webp} 1280w, ${sou1920Webp} 1920w`}
+              sizes="100vw"
+            />
+            <img
+              src={souFallbackPng}
+              alt="Indian wedding couple smiling together"
+              width={1344}
+              height={756}
+              fetchPriority="high"
+              decoding="async"
+              className="w-full h-full object-cover object-[55%_14%]"
+            />
+          </picture>
           <div
             className="absolute inset-x-0 bottom-0 h-24 pointer-events-none"
             style={{
-              background: 'linear-gradient(to top, #2b0612 0%, rgba(43, 6, 18, 0.65) 45%, rgba(43, 6, 18, 0) 100%)',
+              background: 'linear-gradient(to top, #4a0e21 0%, rgba(74, 14, 33, 0.65) 45%, rgba(74, 14, 33, 0) 100%)',
             }}
             aria-hidden="true"
           />

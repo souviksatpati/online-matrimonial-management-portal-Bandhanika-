@@ -33,7 +33,7 @@ export const PublicFooter: React.FC = () => {
               <span>•</span>
               <div className="flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                <span>Contact-Verified</span>
+                <span>Email-Verified</span>
               </div>
             </div>
           </div>

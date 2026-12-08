@@ -2,19 +2,27 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.js';
 import { interactionService, ConnectionItem } from '../../services/interactionService.js';
-import { Users, Phone, Mail, ShieldAlert, Check, X, Unlink } from 'lucide-react';
+import { ErrorRetryBanner } from '../../components/ui/ErrorRetryBanner.js';
+import { ProfileAvatar } from '../../components/ui/ProfileAvatar.js';
+import { ChatPanel } from '../../components/connections/ChatPanel.js';
+import { Users, Phone, Mail, ShieldAlert, Check, X, Unlink, MessageCircle } from 'lucide-react';
 
 export const ConnectionsPage: React.FC = () => {
   const { user } = useAuth();
   const [connections, setConnections] = useState<ConnectionItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [tips, setTips] = useState<string[] | null>(null);
+  const [activeChat, setActiveChat] = useState<ConnectionItem | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       const list = await interactionService.getConnections();
       setConnections(list);
+    } catch {
+      setError('Unable to load connections right now. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -71,6 +79,8 @@ export const ConnectionsPage: React.FC = () => {
             <div key={n} className="h-32 rounded-2xl bg-slate-200/70 animate-pulse" />
           ))}
         </div>
+      ) : error ? (
+        <ErrorRetryBanner message={error} onRetry={load} retrying={loading} />
       ) : connections.length === 0 ? (
         <div className="p-12 text-center bg-white rounded-2xl border border-slate-200 space-y-2">
           <Users className="w-8 h-8 text-slate-300 mx-auto" />
@@ -87,31 +97,48 @@ export const ConnectionsPage: React.FC = () => {
             return (
               <div key={conn.id} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 shadow-xs text-left">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    {conn.profile ? (
-                      <Link
-                        to={`/profiles/${conn.profile.matrimonyId}`}
-                        className="text-lg font-extrabold text-slate-900 hover:text-[#C81E3D]"
-                      >
-                        {conn.profile.fullName} ({conn.profile.matrimonyId})
-                      </Link>
-                    ) : (
-                      <span className="text-lg font-bold text-slate-900">Connected Applicant</span>
-                    )}
-                    {conn.profile && (
-                      <p className="text-xs text-slate-500">
-                        {conn.profile.age} yrs &middot; {[conn.profile.city, conn.profile.state].filter(Boolean).join(', ')}
-                      </p>
-                    )}
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <ProfileAvatar
+                      src={conn.profile?.mainPhotoUrl}
+                      blurDataUrl={conn.profile?.mainPhotoBlurUrl}
+                      alt={conn.profile?.fullName || 'Connected Applicant'}
+                      sizeClass="w-14 h-14 rounded-xl"
+                    />
+                    <div className="min-w-0">
+                      {conn.profile ? (
+                        <Link
+                          to={`/profiles/${conn.profile.matrimonyId}`}
+                          className="text-lg font-extrabold text-slate-900 hover:text-[#C81E3D]"
+                        >
+                          {conn.profile.fullName} ({conn.profile.matrimonyId})
+                        </Link>
+                      ) : (
+                        <span className="text-lg font-bold text-slate-900">Connected Applicant</span>
+                      )}
+                      {conn.profile && (
+                        <p className="text-xs text-slate-500">
+                          {conn.profile.age} yrs &middot; {[conn.profile.city, conn.profile.state].filter(Boolean).join(', ')}
+                        </p>
+                      )}
+                    </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => handleEnd(conn.id)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-bold self-start"
-                  >
-                    <Unlink className="w-3.5 h-3.5" /> End Connection
-                  </button>
+                  <div className="flex items-center gap-2 self-start">
+                    <button
+                      type="button"
+                      onClick={() => setActiveChat(conn)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#C81E3D] hover:bg-[#9F1239] text-white text-xs font-bold"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" /> Chat
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleEnd(conn.id)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-bold"
+                    >
+                      <Unlink className="w-3.5 h-3.5" /> End Connection
+                    </button>
+                  </div>
                 </div>
 
                 {/* Shared Contact Display / Request Controls */}
@@ -194,6 +221,16 @@ export const ConnectionsPage: React.FC = () => {
             );
           })}
         </div>
+      )}
+
+      {activeChat && (
+        <ChatPanel
+          connectionId={activeChat.id}
+          recipientName={activeChat.profile?.fullName || 'Connection'}
+          recipientPhotoUrl={activeChat.profile?.mainPhotoUrl}
+          recipientBlurUrl={activeChat.profile?.mainPhotoBlurUrl}
+          onClose={() => setActiveChat(null)}
+        />
       )}
     </div>
   );

@@ -300,27 +300,51 @@ export class ProfileService {
     const user = await prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw new NotFoundError('Applicant account not found.');
 
-    await prisma.$transaction(async (tx: typeof prisma) => {
-      // 0. Update onboarding identity fields on User if provided (Step 1)
-      if (data.profileFor !== undefined || data.gender !== undefined || data.dateOfBirth !== undefined) {
-        const userUpdate: Record<string, unknown> = {};
-        if (data.profileFor !== undefined) userUpdate.profileFor = data.profileFor;
-        if (data.gender !== undefined) userUpdate.gender = data.gender;
-        if (data.dateOfBirth) userUpdate.dateOfBirth = new Date(data.dateOfBirth);
-        if (Object.keys(userUpdate).length > 0) {
-          await tx.user.update({ where: { id: userId }, data: userUpdate });
-        }
+    // 0. Check mobile uniqueness if updating mobile
+    if (data.mobile) {
+      const mobileOwner = await prisma.user.findFirst({
+        where: { mobile: data.mobile, id: { not: userId } },
+        select: { id: true },
+      });
+      if (mobileOwner) {
+        throw new AppError('This mobile number is already associated with another account.', 409);
       }
+    }
 
-      // 1. Ensure Profile row exists
-      const existingProfile = await tx.profile.findUnique({ where: { userId } });
-      const effectiveProfileFor = data.profileFor || user.profileFor || 'self';
-      const familyManaged = effectiveProfileFor !== 'self';
-      const ownerConsentStatus = familyManaged ? 'pending_owner_consent' : 'not_required';
+    let isActiveProfile = false;
+    const tasks: Promise<unknown>[] = [];
 
-      if (!existingProfile) {
-        await tx.profile.create({
-          data: {
+    // 0. Update onboarding identity fields on User if provided (Step 1)
+    if (
+      data.profileFor !== undefined ||
+      data.gender !== undefined ||
+      data.dateOfBirth !== undefined ||
+      data.mobile !== undefined ||
+      data.fullName !== undefined
+    ) {
+      const userUpdate: Record<string, unknown> = {};
+      if (data.profileFor !== undefined) userUpdate.profileFor = data.profileFor;
+      if (data.gender !== undefined) userUpdate.gender = data.gender;
+      if (data.dateOfBirth) userUpdate.dateOfBirth = new Date(data.dateOfBirth);
+      if (data.fullName !== undefined) userUpdate.fullName = data.fullName;
+      if (data.mobile !== undefined && data.mobile !== user.mobile) {
+        userUpdate.mobile = data.mobile || null;
+        userUpdate.mobileVerified = false;
+      }
+      if (Object.keys(userUpdate).length > 0) {
+        tasks.push(prisma.user.update({ where: { id: userId }, data: userUpdate }));
+      }
+    }
+
+    // 1. Ensure Profile row exists
+    const effectiveProfileFor = data.profileFor || user.profileFor || 'self';
+    const familyManaged = effectiveProfileFor !== 'self';
+    const ownerConsentStatus = familyManaged ? 'pending_owner_consent' : 'not_required';
+    tasks.push(
+      prisma.profile
+        .upsert({
+          where: { userId },
+          create: {
             userId,
             status: 'DRAFT',
             createdBy: effectiveProfileFor,
@@ -330,30 +354,30 @@ export class ProfileService {
             accuracyConfirmed: data.accuracyConfirmed ?? false,
             lastSavedAt: new Date(),
           },
-        });
-      } else {
-        await tx.profile.update({
-          where: { userId },
-          data: {
-            currentStep: data.currentStep ?? existingProfile.currentStep,
-            accuracyConfirmed: data.accuracyConfirmed ?? existingProfile.accuracyConfirmed,
+          update: {
+            ...(data.currentStep !== undefined && { currentStep: data.currentStep }),
+            ...(data.accuracyConfirmed !== undefined && { accuracyConfirmed: data.accuracyConfirmed }),
             lastSavedAt: new Date(),
           },
-        });
-      }
+        })
+        .then((p: { status: string }) => {
+          isActiveProfile = p.status === 'ACTIVE';
+        })
+    );
 
-      // 2. Personal Details
-      if (
-        data.maritalStatus !== undefined ||
-        data.heightCm !== undefined ||
-        data.religion !== undefined ||
-        data.motherTongue !== undefined ||
-        data.aboutYourself !== undefined ||
-        data.diet !== undefined ||
-        data.hobbies !== undefined ||
-        data.languagesKnown !== undefined
-      ) {
-        await tx.personalDetail.upsert({
+    // 2. Personal Details
+    if (
+      data.maritalStatus !== undefined ||
+      data.heightCm !== undefined ||
+      data.religion !== undefined ||
+      data.motherTongue !== undefined ||
+      data.aboutYourself !== undefined ||
+      data.diet !== undefined ||
+      data.hobbies !== undefined ||
+      data.languagesKnown !== undefined
+    ) {
+      tasks.push(
+        prisma.personalDetail.upsert({
           where: { userId },
           create: {
             userId,
@@ -422,74 +446,90 @@ export class ProfileService {
             ...(data.weddingTimeline !== undefined && { weddingTimeline: data.weddingTimeline }),
             ...(data.languagesKnown !== undefined && { languagesKnown: data.languagesKnown }),
           },
-        });
-      }
+        })
+      );
+    }
 
-      // 3. Column-encrypted Horoscope Details (birthTime, birthPlace)
-      if (data.birthTime !== undefined || data.birthPlace !== undefined) {
-        const existingHoro = await tx.profileHoroscopeDetail.findUnique({ where: { userId } });
-        const birthTimeEnc =
-          data.birthTime !== undefined ? encryptField(data.birthTime) : existingHoro?.birthTimeEnc ?? null;
-        const birthPlaceEnc =
-          data.birthPlace !== undefined ? encryptField(data.birthPlace) : existingHoro?.birthPlaceEnc ?? null;
+    // 3. Column-encrypted Horoscope Details (birthTime, birthPlace)
+    if (data.birthTime !== undefined || data.birthPlace !== undefined) {
+      tasks.push(
+        (async () => {
+          const existingHoro = await prisma.profileHoroscopeDetail.findUnique({ where: { userId } });
+          const birthTimeEnc =
+            data.birthTime !== undefined ? encryptField(data.birthTime) : existingHoro?.birthTimeEnc ?? null;
+          const birthPlaceEnc =
+            data.birthPlace !== undefined ? encryptField(data.birthPlace) : existingHoro?.birthPlaceEnc ?? null;
 
-        await tx.profileHoroscopeDetail.upsert({
-          where: { userId },
-          create: { userId, birthTimeEnc, birthPlaceEnc },
-          update: { birthTimeEnc, birthPlaceEnc },
-        });
-      }
-
-      // 4. Education Details (Many)
-      if (data.educationList !== undefined) {
-        await tx.educationDetail.deleteMany({ where: { userId } });
-        if (data.educationList.length > 0) {
-          await tx.educationDetail.createMany({
-            data: data.educationList.map((e, idx) => ({
-              userId,
-              highestEducation: e.highestEducation,
-              degree: e.degree,
-              college: e.college,
-              otherQualifications: e.otherQualifications || null,
-              yearOfCompletion: e.yearOfCompletion || null,
-              description: e.description || null,
-              displayOrder: idx,
-            })),
+          await prisma.profileHoroscopeDetail.upsert({
+            where: { userId },
+            create: { userId, birthTimeEnc, birthPlaceEnc },
+            update: { birthTimeEnc, birthPlaceEnc },
           });
-        }
-      }
+        })()
+      );
+    }
 
-      // 5. Career Details (Many)
-      if (data.careerList !== undefined) {
-        await tx.careerDetail.deleteMany({ where: { userId } });
-        if (data.careerList.length > 0) {
-          await tx.careerDetail.createMany({
-            data: data.careerList.map((c, idx) => ({
-              userId,
-              occupation: c.occupation,
-              employmentType: c.employmentType,
-              companyName: c.companyName || null,
-              designation: c.designation,
-              annualIncome: c.annualIncome,
-              workLocation: c.workLocation,
-              description: c.description || null,
-              showIndustryOnly: c.showIndustryOnly ?? false,
-              revealIncomeToAcceptedOnly: c.revealIncomeToAcceptedOnly ?? false,
-              displayOrder: idx,
-            })),
-          });
-        }
-      }
+    // 4. Education Details (Many)
+    if (data.educationList !== undefined) {
+      const eduList = data.educationList;
+      tasks.push(
+        (async () => {
+          await prisma.educationDetail.deleteMany({ where: { userId } });
+          if (eduList.length > 0) {
+            await prisma.educationDetail.createMany({
+              data: eduList.map((e, idx) => ({
+                userId,
+                highestEducation: e.highestEducation,
+                degree: e.degree,
+                college: e.college,
+                otherQualifications: e.otherQualifications || null,
+                yearOfCompletion: e.yearOfCompletion || null,
+                description: e.description || null,
+                displayOrder: idx,
+              })),
+            });
+          }
+        })()
+      );
+    }
 
-      // 6. Family Details
-      if (
-        data.familyType !== undefined ||
-        data.familyStatus !== undefined ||
-        data.familyValues !== undefined ||
-        data.fatherName !== undefined ||
-        data.aboutFamily !== undefined
-      ) {
-        await tx.familyDetail.upsert({
+    // 5. Career Details (Many)
+    if (data.careerList !== undefined) {
+      const carList = data.careerList;
+      tasks.push(
+        (async () => {
+          await prisma.careerDetail.deleteMany({ where: { userId } });
+          if (carList.length > 0) {
+            await prisma.careerDetail.createMany({
+              data: carList.map((c, idx) => ({
+                userId,
+                occupation: c.occupation,
+                employmentType: c.employmentType,
+                companyName: c.companyName || null,
+                designation: c.designation,
+                annualIncome: c.annualIncome,
+                workLocation: c.workLocation,
+                description: c.description || null,
+                showIndustryOnly: c.showIndustryOnly ?? false,
+                revealIncomeToAcceptedOnly: c.revealIncomeToAcceptedOnly ?? false,
+                displayOrder: idx,
+              })),
+            });
+          }
+        })()
+      );
+    }
+
+    // 6. Family Details
+    if (
+      data.familyType !== undefined ||
+      data.familyStatus !== undefined ||
+      data.familyValues !== undefined ||
+      data.fatherName !== undefined ||
+      data.aboutFamily !== undefined
+    ) {
+      tasks.push(
+        prisma.familyDetail.upsert({
           where: { userId },
           create: {
             userId,
@@ -524,12 +564,14 @@ export class ProfileService {
             ...(data.nativePlace !== undefined && { nativePlace: data.nativePlace }),
             ...(data.aboutFamily !== undefined && { aboutFamily: data.aboutFamily }),
           },
-        });
-      }
+        })
+      );
+    }
 
-      // 7. User Address
-      if (data.state !== undefined || data.district !== undefined || data.city !== undefined) {
-        await tx.userAddress.upsert({
+    // 7. User Address
+    if (data.state !== undefined || data.district !== undefined || data.city !== undefined) {
+      tasks.push(
+        prisma.userAddress.upsert({
           where: { userId },
           create: {
             userId,
@@ -550,11 +592,13 @@ export class ProfileService {
             ...(data.pinCode !== undefined && { pinCode: data.pinCode }),
             ...(data.residenceType !== undefined && { residenceType: data.residenceType }),
           },
-        });
-      }
+        })
+      );
+    }
 
-      // 8. Privacy Settings (per-field visibility)
-      await tx.privacySetting.upsert({
+    // 8. Privacy Settings (per-field visibility)
+    tasks.push(
+      prisma.privacySetting.upsert({
         where: { userId },
         create: {
           userId,
@@ -582,16 +626,19 @@ export class ProfileService {
           ...(data.companyVisibility !== undefined && { companyVisibility: data.companyVisibility }),
           ...(data.familyVisibility !== undefined && { familyVisibility: data.familyVisibility }),
         },
-      });
+      })
+    );
 
-      // 9. Partner Preferences & Child Multi-Select PreferenceValue rows
-      if (
-        data.partnerAgeMin !== undefined ||
-        data.partnerGender !== undefined ||
-        data.partnerReligions !== undefined ||
-        data.partnerExpectations !== undefined
-      ) {
-        const pref = await tx.partnerPreference.upsert({
+    // 9. Partner Preferences & Child Multi-Select PreferenceValue rows
+    if (
+      data.partnerAgeMin !== undefined ||
+      data.partnerGender !== undefined ||
+      data.partnerReligions !== undefined ||
+      data.partnerExpectations !== undefined
+    ) {
+      tasks.push(
+        (async () => {
+          const pref = await prisma.partnerPreference.upsert({
           where: { userId },
           create: {
             userId,
@@ -666,7 +713,7 @@ export class ProfileService {
           },
         });
 
-        // Sync child PreferenceValue rows for multi-select fields provided
+        // Sync child PreferenceValue rows in at most 2 queries (1 deleteMany + 1 createMany)
         const multiFields: Array<{ key: keyof typeof data; fieldName: string; priority?: string }> = [
           { key: 'partnerReligions', fieldName: 'religion', priority: data.partnerReligionPriority },
           { key: 'partnerMotherTongues', fieldName: 'motherTongue', priority: data.partnerMotherTonguePriority },
@@ -680,64 +727,77 @@ export class ProfileService {
           { key: 'partnerLanguages', fieldName: 'language', priority: 'preferred' },
         ];
 
+        const providedFieldNames: string[] = [];
+        const rowsToCreate: Array<{ preferenceId: string; fieldName: string; value: string; priority: string }> = [];
         for (const mf of multiFields) {
           const arr = data[mf.key] as string[] | undefined;
           if (arr !== undefined) {
-            await tx.preferenceValue.deleteMany({
-              where: { preferenceId: pref.id, fieldName: mf.fieldName },
-            });
-            if (arr.length > 0) {
-              await tx.preferenceValue.createMany({
-                data: arr.map((val) => ({
-                  preferenceId: pref.id,
-                  fieldName: mf.fieldName,
-                  value: val,
-                  priority: mf.priority || 'preferred',
-                })),
+            providedFieldNames.push(mf.fieldName);
+            for (const val of arr) {
+              rowsToCreate.push({
+                preferenceId: pref.id,
+                fieldName: mf.fieldName,
+                value: val,
+                priority: mf.priority || 'preferred',
               });
             }
           }
         }
-      }
+        if (providedFieldNames.length > 0) {
+          await prisma.preferenceValue.deleteMany({
+            where: { preferenceId: pref.id, fieldName: { in: providedFieldNames } },
+          });
+          if (rowsToCreate.length > 0) {
+            await prisma.preferenceValue.createMany({ data: rowsToCreate });
+          }
+        }
+        })()
+      );
+    }
 
-      // 10. Recalculate server-side completeness
-      const [pdAfter, eduCount, careerCount, fdAfter, addrAfter, prefAfter] = await Promise.all([
-        tx.personalDetail.findUnique({ where: { userId } }),
-        tx.educationDetail.count({ where: { userId } }),
-        tx.careerDetail.count({ where: { userId } }),
-        tx.familyDetail.findUnique({ where: { userId } }),
-        tx.userAddress.findUnique({ where: { userId } }),
-        tx.partnerPreference.findUnique({ where: { userId }, include: { values: true } }),
-      ]);
+    await Promise.all(tasks);
 
-      const religionPrefsCount = (prefAfter?.values || []).filter((v: { fieldName: string }) => v.fieldName === 'religion').length;
-      const { completenessPercent } = calculateServerCompleteness({
-        maritalStatus: pdAfter?.maritalStatus,
-        heightCm: pdAfter?.heightCm,
-        religion: pdAfter?.religion,
-        motherTongue: pdAfter?.motherTongue,
-        diet: pdAfter?.diet,
-        aboutYourself: pdAfter?.aboutYourself,
-        educationCount: eduCount,
-        careerCount,
-        familyType: fdAfter?.familyType,
-        familyStatus: fdAfter?.familyStatus,
-        familyValues: fdAfter?.familyValues,
-        country: addrAfter?.country,
-        state: addrAfter?.state,
-        district: addrAfter?.district,
-        city: addrAfter?.city,
-        residenceType: addrAfter?.residenceType,
-        partnerAgeMin: prefAfter?.ageMin,
-        partnerAgeMax: prefAfter?.ageMax,
-        partnerReligionsCount: religionPrefsCount,
-      });
+    // 10. Recalculate server-side completeness
+    const [pdAfter, eduCount, careerCount, fdAfter, addrAfter, prefAfter] = await Promise.all([
+      prisma.personalDetail.findUnique({ where: { userId } }),
+      prisma.educationDetail.count({ where: { userId } }),
+      prisma.careerDetail.count({ where: { userId } }),
+      prisma.familyDetail.findUnique({ where: { userId } }),
+      prisma.userAddress.findUnique({ where: { userId } }),
+      prisma.partnerPreference.findUnique({ where: { userId }, include: { values: true } }),
+    ]);
 
-      await tx.profile.update({
-        where: { userId },
-        data: { completenessPercent },
-      });
+    const religionPrefsCount = (prefAfter?.values || []).filter((v: { fieldName: string }) => v.fieldName === 'religion').length;
+    const { completenessPercent } = calculateServerCompleteness({
+      maritalStatus: pdAfter?.maritalStatus,
+      heightCm: pdAfter?.heightCm,
+      religion: pdAfter?.religion,
+      motherTongue: pdAfter?.motherTongue,
+      diet: pdAfter?.diet,
+      aboutYourself: pdAfter?.aboutYourself,
+      educationCount: eduCount,
+      careerCount,
+      familyType: fdAfter?.familyType,
+      familyStatus: fdAfter?.familyStatus,
+      familyValues: fdAfter?.familyValues,
+      country: addrAfter?.country,
+      state: addrAfter?.state,
+      district: addrAfter?.district,
+      city: addrAfter?.city,
+      residenceType: addrAfter?.residenceType,
+      partnerAgeMin: prefAfter?.ageMin,
+      partnerAgeMax: prefAfter?.ageMax,
+      partnerReligionsCount: religionPrefsCount,
     });
+
+    await prisma.profile.update({
+      where: { userId },
+      data: { completenessPercent },
+    });
+
+    if (isActiveProfile) {
+      await syncSearchProfile(userId);
+    }
 
     return this.getProfile(userId);
   }
@@ -827,16 +887,32 @@ export class ProfileService {
 
     const current = await this.getProfile(userId);
 
-    // Run full Zod checks across all required sections before publishing
-    Step1PersonalSchema.parse(current);
-    Step2EducationCareerSchema.parse(current);
-    Step3FamilySchema.parse(current);
-    Step4AddressSchema.parse(current);
-    Step5PreferencesSchema.parse(current);
-
-    const existingProfile = await prisma.profile.findUnique({ where: { userId } });
-    if (existingProfile?.familyManaged && existingProfile.ownerConsentStatus === 'pending_owner_consent') {
-      throw new AppError('Family-managed profiles require the adult owner’s OTP consent before publishing.', 400);
+    // Required to publish (Part C #5): gender, DOB (18+), maritalStatus, height, religion,
+    // motherTongue, education, occupation, state & city, >= 1 photo, and accuracy confirmation.
+    if (!current.maritalStatus) {
+      throw new AppError('Please select your marital status before publishing.', 400);
+    }
+    if (!current.heightCm || current.heightCm < 90) {
+      throw new AppError('Please enter your height before publishing.', 400);
+    }
+    if (!current.religion) {
+      throw new AppError('Please select your religion before publishing.', 400);
+    }
+    if (!current.motherTongue) {
+      throw new AppError('Please select your mother tongue before publishing.', 400);
+    }
+    if (!current.educationList || current.educationList.length === 0 || !current.educationList[0]?.highestEducation) {
+      throw new AppError('Please add at least one education record before publishing.', 400);
+    }
+    if (!current.careerList || current.careerList.length === 0 || !current.careerList[0]?.occupation) {
+      throw new AppError('Please add your occupation before publishing.', 400);
+    }
+    if (!current.state || !current.city) {
+      throw new AppError('Please enter your state and city before publishing.', 400);
+    }
+    const photoCount = await prisma.profilePhoto.count({ where: { userId } });
+    if (photoCount < 1) {
+      throw new AppError('Please upload at least one photo before publishing.', 400);
     }
 
     const nextStatus = config.REQUIRE_MANUAL_PROFILE_APPROVAL ? 'PENDING_APPROVAL' : 'ACTIVE';
@@ -850,6 +926,13 @@ export class ProfileService {
         lastSavedAt: new Date(),
       },
     });
+
+    if (user.accountStatus !== 'ACTIVE') {
+      await prisma.user.update({
+        where: { id: userId },
+        data: { accountStatus: 'ACTIVE' },
+      });
+    }
 
     await syncSearchProfile(userId);
 

@@ -1,5 +1,7 @@
 # Bandhanika Go-Live Checklist
 
+> **CRITICAL:** **Turn demo login OFF before real users join.** Set `DEMO_LOGIN_ENABLED=false` (and `SHOW_DEMO_PROFILES_TO_REAL_USERS=false`, `AUTO_APPROVE_PHOTOS=false` after moderation is ready).
+
 Complete every item below before opening Bandhanika to the public.
 
 ---

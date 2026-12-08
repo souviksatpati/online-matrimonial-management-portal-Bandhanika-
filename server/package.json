@@ -19,7 +19,8 @@
     "seed:admin": "tsx src/scripts/seedAdmin.ts",
     "db:clean": "tsx src/scripts/dbClean.ts",
     "db:seed-demo": "tsx src/scripts/seedDemoProfiles.ts",
-    "db:clean-demo": "tsx src/scripts/cleanDemoProfiles.ts"
+    "db:clean-demo": "tsx src/scripts/cleanDemoProfiles.ts",
+    "db:check-profile": "tsx src/scripts/checkProfile.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.4.1",

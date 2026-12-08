@@ -1,6 +1,46 @@
 # Project Progress & Status
 
 ## What is DONE
+- **Part J (Verification, Screenshots & Final Report)**:
+  - Done: Ran full `typecheck`, `lint` (0 errors), `build`, client unit tests (22/22), and server unit tests (40/40); created `scripts/verify_parts_a_to_j.mjs` and captured `1366x768` & `390x844` screenshots (`docs/screenshots/final/`); verified landing `sou.png` framing and zero desktop scroll.
+  - Not done: Full PostgreSQL E2E & `db:check-profile` verification (requires local PostgreSQL service running + `.env` in worktree or main repo) and live Vercel/Render deployment (awaiting user confirmation).
+  - Next: User completes dashboard env/storage setup, approves deploy, and runs manual walkthrough.
+- **Part I (Admin Portal Essentials)**:
+  - Done: Added `DELETE /api/admin/moderation/users/:userId` (Super Admin only, audited) and Delete button on `AdminUsersPage`; added `GET /api/admin/interactions/overview` (metadata-only, zero message bodies) and overview card on `AdminDashboardPage`; added `requireManualProfileApproval` toggle on `AdminProfilesPage`.
+  - Not done: Full live E2E verification & screenshots (Part J).
+  - Next: Part J (Playwright E2E tests, 1366x768 & 390x844 screenshots, manual test walkthrough, and final report).
+- **Part H (Landing Page Photo — Sharp `sou.png` Replacement)**:
+  - Done: Copied `sou.png` (`1344x756`) to `client/src/assets/`, generated AVIF/WebP variants (`1280`, `1920`, `2560` without upscaling), removed the floral blur/mask layer, and updated `LandingPage.tsx` with `<picture>` `srcset`, `width`/`height`, and a smooth maroon gradient behind the text column only.
+  - Not done: Playwright visual check at `1366x768` and `390x844` (scheduled in Part J).
+  - Next: Part I (Admin portal audit & missing essentials).
+- **Part G (Performance Optimizations)**:
+  - Done: Wrote `docs/PERFORMANCE.md`; added route-level `React.lazy` code splitting in `App.tsx`, lazy-loaded `ProfileWizard` in `DashboardPage.tsx`, and `manualChunks` in `vite.config.ts`; added `apiCache.ts` with `staleTime` + hover/touch `prefetchPublicProfile` and next-page prefetch; added `Cache-Control` headers in `client/vercel.json` and `reference.router.ts`.
+  - Not done: Post-deploy Lighthouse run on live `https://bandhanika.vercel.app` (after user deploys).
+  - Next: Part H (Landing page photo replaced with `sou.png` in 1280/1920/2560 WebP+AVIF, sharp, no blur).
+- **Part F (Interests, Connections, Contact Sharing & Chat)**:
+  - Done: Built `/api/messages` (`message.service.ts` + `message.router.ts`) with IDOR-checked conversations, `seqNo` ordering, read receipts, unread count, and block checks; attached Socket.IO in `server.ts` with 3.5s polling fallback in `<ChatPanel>`; added `<ProfileAvatar>` and `"Reply later"` to `InterestsPage.tsx`; added `<ProfileAvatar>`, `<ChatPanel>`, and `<ErrorRetryBanner>` to `ConnectionsPage.tsx`; added `messages.service.test.ts`.
+  - Not done: Full DB integration run against PostgreSQL (deferred to Part J).
+  - Next: Part G (Performance measurement & optimization: code splitting, caching, compression, bundle size).
+- **Part E (Matches, Search & Profile Pages)**:
+  - Done: Renamed Matches heading to `"Your Matches"`, removed `"Daily Picks"` tab and `"Daily"` wording; added `nameDisplay` privacy setting (`first_initial` default, full name when connected); batched card enrichment (`enrichSearchCards` with 480px WebP, blur placeholder, `aboutExcerpt`, `community`, `isDemo` badge); added opposite-gender default in Search; added `"You match X of Y"` summary and Report/Block actions on `PublicProfilePage`.
+  - Not done: Hosted DB migration & demo seeding (waiting for user deploy approval).
+  - Next: Part F (Interests, connections, contact sharing & real-time/polling chat).
+- **Part D (Photos: 3 WebP Sizes, Blur Placeholder & Hourly Signed URLs)**:
+  - Done: Added `card_key` and `blur_data_url` to `ProfilePhoto` (`20261207163000_add_photo_card_and_blur`); updated `imageProcessor.ts` to produce `large` (1280px), `card` (480px), `thumb` (160px) WebPs + 20px `blurDataUrl`; rounded signed URLs up to the next hour for browser caching (`Cache-Control: private, max-age=3600`); enforced block & connection checks in `serveAuthorizedPhoto`; enabled `AUTO_APPROVE_PHOTOS=true`; created `<ProfileAvatar>` and `photo.processing.test.ts`.
+  - Not done: Seeding/backfilling demo photos on hosted S3/R2 bucket (after Part A dashboard setup).
+  - Next: Part E (Matches, Search, and Profile pages — real data, clear details, photos).
+- **Part C (Details Wizard Layout, Saving, Drafts & No-OTP Mobile)**:
+  - Done: Fixed drawer height (`h-[100dvh] md:h-[calc(100dvh-56px)]`) so Back/Save draft/Next/Save and confirm stay sticky and visible; removed mobile OTP from wizard (`LockedRegistrationFields.tsx`) and saved `mobile` as not verified; wired `Next`, `Save draft`, 1s autosave, and `Save and confirm` (`ACTIVE` immediately) to PostgreSQL; updated badges to `"Email verified"`; added `npm run db:check-profile -- <email>`.
+  - Not done: Running `db:check-profile` against a live user row (will verify in Part J with local PostgreSQL).
+  - Next: Part D (Photos: 3 WebP sizes + blur placeholder, 1-hour cached signed URLs, `AUTO_APPROVE_PHOTOS=true`, tests).
+- **Part B (Login `/login` Demo Credentials & Admin Portal Auth)**:
+  - Done: Removed `/dev-login`, added `"Use demo credentials"` expandable panel on `/login` (`DEMO_LOGIN_ENABLED` + `DEMO_SHARED_PASSWORD` + Argon2id + 404 when disabled), enforced `isDemo` isolation in `visibilityHelper.ts`, added `"Admin portal"` link to `/admin/login` with Google OAuth (`ADMIN_ALLOWED_EMAILS`) and `"Use demo admin credentials"`, and updated `docs/GO_LIVE.md`.
+  - Not done: Server DB integration test run (local PostgreSQL port 5432 is not running in this check).
+  - Next: Part C (`Enter Your Details` wizard layout, saving, drafts, no-OTP mobile, `db:check-profile`).
+- **Part A (Diagnosis & Infrastructure Fixes)**:
+  - Done: Wrote `docs/DIAGNOSIS.md`, updated `docs/DEPLOY.md` and `.env.example` with exact env var names, implemented `S3CompatibleStorage` (`server/src/modules/photos/s3Storage.ts`), fixed production startup guards in `server/src/config/index.ts`, added 20s API timeout and `<ErrorRetryBanner>` with Retry buttons on Matches, Search, and Connections.
+  - Not done: Dashboard env/bucket setup & redeploy (waiting for your manual confirmation when ready); chat polling/SSE fallback (scheduled in Part F).
+  - Next: Part B (Login page `/login` demo credentials + `/admin/login` with Google & demo admin).
 - **Big Change Request — PART F (Full Verification & Multi-Viewport Screenshots)**:
   - Added `partf.scripts.and.returning.test.ts` covering mocked Google OAuth callback (PKCE + state + nonce + RS256 ID token), consent enforcement, returning-user `ACTIVE` profile state, `db:seed-demo` idempotency, and `db:clean-demo`.
   - Verified landing page (`1366x768`, `1536x864`, `1920x1080`, `390x844`), sign-in card, dashboard before/after details, and right-side wizard drawer via Playwright (`docs/screenshots/partf/`).

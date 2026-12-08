@@ -93,8 +93,8 @@ export const AdminCmsPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-bold text-white">CMS & System Configuration</h2>
-          <p className="text-xs text-slate-400 mt-1">
+          <h2 className="text-xl font-bold text-slate-900">CMS & System Configuration</h2>
+          <p className="text-xs text-slate-500 mt-1">
             Manage dynamic matching weights, manual approval policies, and public CMS content (D10, D11, D12).
           </p>
         </div>
@@ -103,8 +103,8 @@ export const AdminCmsPage: React.FC = () => {
             onClick={() => setActiveTab('settings')}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
               activeTab === 'settings'
-                ? 'bg-rose-950 text-rose-300 border border-rose-800'
-                : 'bg-slate-900 text-slate-400 border border-slate-800'
+                ? 'bg-rose-50 text-[#C81E3D] border border-rose-200'
+                : 'bg-white text-slate-600 border border-slate-200 hover:text-slate-900'
             }`}
           >
             System Settings (D10)
@@ -113,8 +113,8 @@ export const AdminCmsPage: React.FC = () => {
             onClick={() => setActiveTab('cms')}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
               activeTab === 'cms'
-                ? 'bg-rose-950 text-rose-300 border border-rose-800'
-                : 'bg-slate-900 text-slate-400 border border-slate-800'
+                ? 'bg-rose-50 text-[#C81E3D] border border-rose-200'
+                : 'bg-white text-slate-600 border border-slate-200 hover:text-slate-900'
             }`}
           >
             CMS Content Manager
@@ -126,8 +126,8 @@ export const AdminCmsPage: React.FC = () => {
         <div
           className={`p-3 rounded-lg text-sm flex items-center justify-between ${
             feedbackMsg.type === 'success'
-              ? 'bg-emerald-950 text-emerald-200 border border-emerald-800'
-              : 'bg-rose-950 text-rose-200 border border-rose-800'
+              ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+              : 'bg-rose-50 text-rose-800 border border-rose-200'
           }`}
         >
           <span>{feedbackMsg.text}</span>
@@ -138,19 +138,19 @@ export const AdminCmsPage: React.FC = () => {
       )}
 
       {loading && !settings ? (
-        <div className="p-8 text-center text-slate-400">Loading settings...</div>
+        <div className="p-8 text-center text-slate-500">Loading settings...</div>
       ) : activeTab === 'settings' ? (
         <div className="space-y-6">
           {/* Policy Toggles */}
-          <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
-            <h3 className="text-sm font-bold text-white uppercase tracking-wider">
+          <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4 shadow-sm">
+            <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
               Operational Policy Toggles
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-              <div className="bg-slate-950 p-4 rounded-lg border border-slate-800 flex items-center justify-between">
+              <div className="bg-slate-50 p-4 rounded-lg border border-slate-200 flex items-center justify-between">
                 <div>
-                  <div className="font-semibold text-slate-200">Manual Profile Approval Required (D9)</div>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
+                  <div className="font-semibold text-slate-900">Manual Profile Approval Required (D9)</div>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
                     When enabled, new profiles require verification admin review before search indexation.
                   </p>
                 </div>
@@ -164,17 +164,17 @@ export const AdminCmsPage: React.FC = () => {
                   className={`px-3 py-1 rounded text-xs font-bold transition-colors ${
                     settings?.manual_profile_approval_required
                       ? 'bg-emerald-600 text-white'
-                      : 'bg-slate-800 text-slate-400'
+                      : 'bg-slate-200 text-slate-700'
                   }`}
                 >
                   {settings?.manual_profile_approval_required ? 'ON' : 'OFF'}
                 </button>
               </div>
 
-              <div className="bg-slate-950 p-4 rounded-lg border border-slate-800 flex items-center justify-between">
+              <div className="bg-slate-50 p-4 rounded-lg border border-slate-200 flex items-center justify-between">
                 <div>
-                  <div className="font-semibold text-slate-200">Enforce Male 21 Age Rule (D11 / PRD 2.4)</div>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
+                  <div className="font-semibold text-slate-900">Enforce Male 21 Age Rule (D11 / PRD 2.4)</div>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
                     Prohibit male profiles under 21 years from sending or receiving interest requests.
                   </p>
                 </div>
@@ -185,7 +185,7 @@ export const AdminCmsPage: React.FC = () => {
                   className={`px-3 py-1 rounded text-xs font-bold transition-colors ${
                     settings?.enforce_male_21_age_rule
                       ? 'bg-emerald-600 text-white'
-                      : 'bg-slate-800 text-slate-400'
+                      : 'bg-slate-200 text-slate-700'
                   }`}
                 >
                   {settings?.enforce_male_21_age_rule ? 'ON' : 'OFF'}
@@ -195,19 +195,19 @@ export const AdminCmsPage: React.FC = () => {
           </div>
 
           {/* D10 Matching Weights */}
-          <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
+          <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4 shadow-sm">
             <div className="flex justify-between items-center">
               <div>
-                <h3 className="text-sm font-bold text-white uppercase tracking-wider">
+                <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
                   D10 Configurable Match Weights (Total: 100)
                 </h3>
-                <p className="text-xs text-slate-400 mt-0.5">
+                <p className="text-xs text-slate-500 mt-0.5">
                   Preference similarity scoring criteria (PRD §6). Never exposes another user's preferences.
                 </p>
               </div>
               <button
                 onClick={handleSaveWeights}
-                className="px-4 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded text-xs font-semibold"
+                className="px-4 py-1.5 bg-[#C81E3D] hover:bg-[#a81832] text-white rounded text-xs font-semibold"
               >
                 Save Weights
               </button>
@@ -216,15 +216,15 @@ export const AdminCmsPage: React.FC = () => {
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
               {settings?.matching_weights &&
                 Object.entries(settings.matching_weights).map(([k, v]) => (
-                  <div key={k} className="bg-slate-950 p-3 rounded-lg border border-slate-800 space-y-1">
-                    <label className="font-semibold text-slate-300 capitalize">{k}</label>
+                  <div key={k} className="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-1">
+                    <label className="font-semibold text-slate-700 capitalize">{k}</label>
                     <input
                       type="number"
                       min={0}
                       max={100}
                       value={v as number}
                       onChange={(e) => handleWeightChange(k, parseInt(e.target.value, 10) || 0)}
-                      className="w-full p-2 bg-slate-900 border border-slate-700 rounded text-xs text-white"
+                      className="w-full p-2 bg-white border border-slate-300 rounded text-xs text-slate-900"
                     />
                   </div>
                 ))}
@@ -235,13 +235,13 @@ export const AdminCmsPage: React.FC = () => {
         /* CMS Tab */
         <div className="space-y-6">
           {/* Create CMS Item Form */}
-          <form onSubmit={handleCreateCms} className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
-            <h3 className="text-sm font-bold text-white uppercase tracking-wider">
+          <form onSubmit={handleCreateCms} className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4 shadow-sm">
+            <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
               Create / Update CMS Content
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-300 uppercase mb-1">
+                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
                   Slug (Unique URL Key)
                 </label>
                 <input
@@ -250,17 +250,17 @@ export const AdminCmsPage: React.FC = () => {
                   value={cmsSlug}
                   onChange={(e) => setCmsSlug(e.target.value)}
                   placeholder="e.g. faq-safety or banner-welcome"
-                  className="w-full p-2 bg-slate-950 border border-slate-700 rounded text-xs text-white"
+                  className="w-full p-2 bg-white border border-slate-300 rounded text-xs text-slate-900"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-300 uppercase mb-1">
+                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
                   Content Type
                 </label>
                 <select
                   value={cmsType}
                   onChange={(e) => setCmsType(e.target.value)}
-                  className="w-full p-2 bg-slate-950 border border-slate-700 rounded text-xs text-white"
+                  className="w-full p-2 bg-white border border-slate-300 rounded text-xs text-slate-900"
                 >
                   <option value="faq">FAQ</option>
                   <option value="banner">Banner</option>
@@ -270,7 +270,7 @@ export const AdminCmsPage: React.FC = () => {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-300 uppercase mb-1">
+                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
                   Title
                 </label>
                 <input
@@ -279,13 +279,13 @@ export const AdminCmsPage: React.FC = () => {
                   value={cmsTitle}
                   onChange={(e) => setCmsTitle(e.target.value)}
                   placeholder="Headline or Question..."
-                  className="w-full p-2 bg-slate-950 border border-slate-700 rounded text-xs text-white"
+                  className="w-full p-2 bg-white border border-slate-300 rounded text-xs text-slate-900"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-300 uppercase mb-1">
+              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
                 Body Content
               </label>
               <textarea
@@ -294,27 +294,27 @@ export const AdminCmsPage: React.FC = () => {
                 onChange={(e) => setCmsBody(e.target.value)}
                 placeholder="Content body or answer markdown..."
                 rows={4}
-                className="w-full p-2.5 bg-slate-950 border border-slate-700 rounded text-xs text-white"
+                className="w-full p-2.5 bg-white border border-slate-300 rounded text-xs text-slate-900"
               />
             </div>
 
             {cmsType === 'success_story' && (
-              <div className="p-3 bg-amber-950/60 border border-amber-800 rounded-lg flex items-center space-x-2 text-xs">
+              <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg flex items-center space-x-2 text-xs">
                 <input
                   type="checkbox"
                   id="consent"
                   checked={consentConfirmed}
                   onChange={(e) => setConsentConfirmed(e.target.checked)}
-                  className="rounded bg-slate-900 border-slate-700 text-rose-600"
+                  className="rounded bg-white border-slate-300 text-[#C81E3D]"
                 />
-                <label htmlFor="consent" className="text-amber-200">
+                <label htmlFor="consent" className="text-amber-800">
                   I confirm that both users have given explicit, recorded consent to publish their success story (D11).
                 </label>
               </div>
             )}
 
             <div className="flex justify-between items-center pt-2">
-              <label className="flex items-center space-x-2 text-xs text-slate-300">
+              <label className="flex items-center space-x-2 text-xs text-slate-700">
                 <input
                   type="checkbox"
                   checked={isPublished}
@@ -324,7 +324,7 @@ export const AdminCmsPage: React.FC = () => {
               </label>
               <button
                 type="submit"
-                className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded text-xs font-semibold"
+                className="px-4 py-2 bg-[#C81E3D] hover:bg-[#a81832] text-white rounded text-xs font-semibold"
               >
                 Save & Publish Item
               </button>
@@ -332,9 +332,9 @@ export const AdminCmsPage: React.FC = () => {
           </form>
 
           {/* CMS Items List */}
-          <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+          <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-850/80 text-slate-400 uppercase tracking-wider border-b border-slate-800">
+              <thead className="bg-slate-50 text-slate-500 uppercase tracking-wider border-b border-slate-200">
                 <tr>
                   <th className="py-3 px-4">Type</th>
                   <th className="py-3 px-4">Title & Slug</th>
@@ -343,29 +343,29 @@ export const AdminCmsPage: React.FC = () => {
                   <th className="py-3 px-4">Date</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800">
+              <tbody className="divide-y divide-slate-100">
                 {cmsItems.map((item) => (
-                  <tr key={item.id} className="hover:bg-slate-850/50">
-                    <td className="py-3 px-4 uppercase text-[11px] font-semibold text-rose-300">
+                  <tr key={item.id} className="hover:bg-slate-50/70">
+                    <td className="py-3 px-4 uppercase text-[11px] font-semibold text-[#C81E3D]">
                       {item.contentType}
                     </td>
                     <td className="py-3 px-4">
-                      <div className="text-white font-medium">{item.title}</div>
+                      <div className="text-slate-900 font-medium">{item.title}</div>
                       <div className="text-[11px] font-mono text-slate-500">/{item.slug}</div>
                     </td>
-                    <td className="py-3 px-4 text-slate-300">{item.authorAdmin?.fullName}</td>
+                    <td className="py-3 px-4 text-slate-700">{item.authorAdmin?.fullName}</td>
                     <td className="py-3 px-4">
                       <span
                         className={`px-2 py-0.5 rounded text-[10px] font-semibold uppercase ${
                           item.isPublished
-                            ? 'bg-emerald-950 text-emerald-300 border border-emerald-800'
-                            : 'bg-slate-800 text-slate-400'
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            : 'bg-slate-100 text-slate-600'
                         }`}
                       >
                         {item.isPublished ? 'Published' : 'Draft'}
                       </span>
                     </td>
-                    <td className="py-3 px-4 text-slate-400">
+                    <td className="py-3 px-4 text-slate-500">
                       {new Date(item.updatedAt).toLocaleDateString()}
                     </td>
                   </tr>

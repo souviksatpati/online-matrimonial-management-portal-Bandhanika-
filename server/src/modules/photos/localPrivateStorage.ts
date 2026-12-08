@@ -51,20 +51,7 @@ export class LocalPrivateStorage implements StorageInterface {
   }
 }
 
-/**
- * S3-Compatible Storage Stub (For Production)
- */
-export class S3StorageStub implements StorageInterface {
-  async putObject(): Promise<void> {
-    throw new Error('S3StorageStub: Configure S3 SDK and bucket credentials before using S3 storage.');
-  }
-  async getObject(): Promise<Buffer> {
-    throw new Error('S3StorageStub: Configure S3 SDK and bucket credentials before using S3 storage.');
-  }
-  async deleteObject(): Promise<void> {
-    throw new Error('S3StorageStub: Configure S3 SDK and bucket credentials before using S3 storage.');
-  }
-}
+import { S3CompatibleStorage } from './s3Storage.js';
 
 export const storageService: StorageInterface =
-  config.STORAGE_PROVIDER === 's3' ? new S3StorageStub() : new LocalPrivateStorage();
+  config.STORAGE_PROVIDER === 's3' ? new S3CompatibleStorage() : new LocalPrivateStorage();

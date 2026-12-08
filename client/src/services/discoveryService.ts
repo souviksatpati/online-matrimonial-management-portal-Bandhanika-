@@ -1,4 +1,5 @@
 import { api } from './api.js';
+import { cachedFetch } from '../utils/apiCache.js';
 
 export interface SearchCard {
   userId: string;
@@ -9,17 +10,22 @@ export interface SearchCard {
   heightCm: number | null;
   maritalStatus: string | null;
   religion: string | null;
+  community?: string | null;
   motherTongue: string | null;
   highestEducation: string | null;
   occupation: string | null;
   city: string | null;
   state: string | null;
   diet: string | null;
+  aboutExcerpt?: string | null;
   verificationLevel: number;
   verificationLabel: string;
   familyAssistedLabel: boolean;
   hasApprovedPhoto: boolean;
   mainPhotoUrl: string | null;
+  mainPhotoBlurUrl?: string | null;
+  isDemo?: boolean;
+  isConnected?: boolean;
 }
 
 export interface MatchResult {
@@ -60,8 +66,15 @@ export const discoveryService = {
         cleanParams[k] = v;
       }
     });
-    const res = await api.get('/search/profiles', { params: cleanParams });
-    return res.data.data as { items: SearchCard[]; total: number; page: number; limit: number };
+    const cacheKey = `search:${JSON.stringify(cleanParams)}`;
+    return cachedFetch(
+      cacheKey,
+      async () => {
+        const res = await api.get('/search/profiles', { params: cleanParams });
+        return res.data.data as { items: SearchCard[]; total: number; page: number; limit: number };
+      },
+      30_000
+    );
   },
 
   async lookupByMatrimonyId(matrimonyId: string) {
@@ -70,18 +83,41 @@ export const discoveryService = {
   },
 
   async getPublicProfile(matrimonyId: string) {
-    const res = await api.get(`/profiles/${encodeURIComponent(matrimonyId.trim())}`);
-    return res.data.data;
+    const id = matrimonyId.trim().toUpperCase();
+    return cachedFetch(
+      `profile:${id}`,
+      async () => {
+        const res = await api.get(`/profiles/${encodeURIComponent(id)}`);
+        return res.data.data;
+      },
+      60_000
+    );
   },
 
-  async getMatches(tab: 'daily' | 'recommended' | 'mutual') {
-    const res = await api.get(`/matches/${tab}`);
-    return res.data.data as MatchResult[];
+  prefetchPublicProfile(matrimonyId: string) {
+    void this.getPublicProfile(matrimonyId).catch(() => {});
+  },
+
+  async getMatches(tab: 'recommended' | 'mutual') {
+    return cachedFetch(
+      `matches:${tab}`,
+      async () => {
+        const res = await api.get(`/matches/${tab}`);
+        return res.data.data as MatchResult[];
+      },
+      45_000
+    );
   },
 
   async getDiscoveryList(type: 'latest' | 'recently_joined' | 'verified' | 'recently_active') {
-    const res = await api.get('/matches/lists', { params: { type } });
-    return res.data.data as SearchCard[];
+    return cachedFetch(
+      `discovery:${type}`,
+      async () => {
+        const res = await api.get('/matches/lists', { params: { type } });
+        return res.data.data as SearchCard[];
+      },
+      45_000
+    );
   },
 
   async markNotInterested(targetUserId: string, reason = 'other') {

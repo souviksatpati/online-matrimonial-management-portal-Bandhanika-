@@ -1,56 +1,58 @@
-import React from 'react';
+import React, { Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext.js';
 import { Navbar } from './components/layout/Navbar.js';
 import { ProtectedRoute } from './components/ProtectedRoute.js';
-import { LoginPage } from './pages/auth/LoginPage.js';
-import { DevLoginPage } from './pages/auth/DevLoginPage.js';
-import { DashboardPage } from './pages/dashboard/DashboardPage.js';
-import { AccountPage } from './pages/account/AccountPage.js';
 import { LandingPage } from './pages/home/LandingPage.js';
-import { MatchesPage } from './pages/matches/MatchesPage.js';
-import { SearchPage } from './pages/search/SearchPage.js';
-import { PublicProfilePage } from './pages/profile/PublicProfilePage.js';
-import { ShortlistPage } from './pages/shortlist/ShortlistPage.js';
-import { InterestsPage } from './pages/interests/InterestsPage.js';
-import { ConnectionsPage } from './pages/connections/ConnectionsPage.js';
-import { NotificationsPage } from './pages/notifications/NotificationsPage.js';
-import { AdminLayout } from './pages/admin/AdminLayout.js';
-import { AdminLoginPage } from './pages/admin/AdminLoginPage.js';
-import { AdminDashboardPage } from './pages/admin/AdminDashboardPage.js';
-import { AdminProfilesPage } from './pages/admin/AdminProfilesPage.js';
-import { AdminPhotosPage } from './pages/admin/AdminPhotosPage.js';
-import { AdminReportsPage } from './pages/admin/AdminReportsPage.js';
-import { AdminUsersPage } from './pages/admin/AdminUsersPage.js';
-import { AdminSupportPage } from './pages/admin/AdminSupportPage.js';
-import { AdminCmsPage } from './pages/admin/AdminCmsPage.js';
-import { AdminAuditLogsPage } from './pages/admin/AdminAuditLogsPage.js';
-import { AdminVerificationPage } from './pages/admin/AdminVerificationPage.js';
-import { VerificationPage } from './pages/verification/VerificationPage.js';
-import { FamilyAccessPage } from './pages/delegates/FamilyAccessPage.js';
-import { PrivacySettingsPage } from './pages/settings/PrivacySettingsPage.js';
-import { NotificationPreferencesPage } from './pages/settings/NotificationPreferencesPage.js';
-import { AccountSettingsPage } from './pages/settings/AccountSettingsPage.js';
-import { BlockedUsersPage } from './pages/settings/BlockedUsersPage.js';
-import { HelpPage } from './pages/help/HelpPage.js';
-import { PlansPage } from './pages/plans/PlansPage.js';
-import { PaymentHistoryPage } from './pages/plans/PaymentHistoryPage.js';
-import { AdminPaymentsPage } from './pages/admin/AdminPaymentsPage.js';
-
-import { AboutPage } from './pages/public/AboutPage.js';
-import { HowItWorksPage } from './pages/public/HowItWorksPage.js';
-import { SuccessStoriesPage } from './pages/public/SuccessStoriesPage.js';
-import { ContactPage } from './pages/public/ContactPage.js';
-import { FaqPage } from './pages/public/FaqPage.js';
-import { PrivacyPolicyPage } from './pages/public/PrivacyPolicyPage.js';
-import { TermsOfServicePage } from './pages/public/TermsOfServicePage.js';
-import { SafetyCenterPage } from './pages/public/SafetyCenterPage.js';
-import { GrievancePage } from './pages/public/GrievancePage.js';
-
 import { PublicHeader } from './components/layout/PublicHeader.js';
 import { PublicFooter } from './components/layout/PublicFooter.js';
 import { BottomNav } from './components/layout/BottomNav.js';
 import { LanguageProvider } from './i18n/LanguageContext.js';
+
+const lazyPage = <T extends React.ComponentType<any>>(
+  loader: () => Promise<Record<string, T>>,
+  exportName: string
+) => React.lazy(() => loader().then((m) => ({ default: m[exportName]! })));
+
+const LoginPage = lazyPage(() => import('./pages/auth/LoginPage.js'), 'LoginPage');
+const DashboardPage = lazyPage(() => import('./pages/dashboard/DashboardPage.js'), 'DashboardPage');
+const AccountPage = lazyPage(() => import('./pages/account/AccountPage.js'), 'AccountPage');
+const MatchesPage = lazyPage(() => import('./pages/matches/MatchesPage.js'), 'MatchesPage');
+const SearchPage = lazyPage(() => import('./pages/search/SearchPage.js'), 'SearchPage');
+const PublicProfilePage = lazyPage(() => import('./pages/profile/PublicProfilePage.js'), 'PublicProfilePage');
+const ShortlistPage = lazyPage(() => import('./pages/shortlist/ShortlistPage.js'), 'ShortlistPage');
+const InterestsPage = lazyPage(() => import('./pages/interests/InterestsPage.js'), 'InterestsPage');
+const ConnectionsPage = lazyPage(() => import('./pages/connections/ConnectionsPage.js'), 'ConnectionsPage');
+const NotificationsPage = lazyPage(() => import('./pages/notifications/NotificationsPage.js'), 'NotificationsPage');
+const AdminLayout = lazyPage(() => import('./pages/admin/AdminLayout.js'), 'AdminLayout');
+const AdminLoginPage = lazyPage(() => import('./pages/admin/AdminLoginPage.js'), 'AdminLoginPage');
+const AdminDashboardPage = lazyPage(() => import('./pages/admin/AdminDashboardPage.js'), 'AdminDashboardPage');
+const AdminProfilesPage = lazyPage(() => import('./pages/admin/AdminProfilesPage.js'), 'AdminProfilesPage');
+const AdminReportsPage = lazyPage(() => import('./pages/admin/AdminReportsPage.js'), 'AdminReportsPage');
+const AdminUsersPage = lazyPage(() => import('./pages/admin/AdminUsersPage.js'), 'AdminUsersPage');
+const AdminSupportPage = lazyPage(() => import('./pages/admin/AdminSupportPage.js'), 'AdminSupportPage');
+const AdminCmsPage = lazyPage(() => import('./pages/admin/AdminCmsPage.js'), 'AdminCmsPage');
+const AdminAuditLogsPage = lazyPage(() => import('./pages/admin/AdminAuditLogsPage.js'), 'AdminAuditLogsPage');
+const AdminVerificationPage = lazyPage(() => import('./pages/admin/AdminVerificationPage.js'), 'AdminVerificationPage');
+const VerificationPage = lazyPage(() => import('./pages/verification/VerificationPage.js'), 'VerificationPage');
+const FamilyAccessPage = lazyPage(() => import('./pages/delegates/FamilyAccessPage.js'), 'FamilyAccessPage');
+const PrivacySettingsPage = lazyPage(() => import('./pages/settings/PrivacySettingsPage.js'), 'PrivacySettingsPage');
+const NotificationPreferencesPage = lazyPage(() => import('./pages/settings/NotificationPreferencesPage.js'), 'NotificationPreferencesPage');
+const AccountSettingsPage = lazyPage(() => import('./pages/settings/AccountSettingsPage.js'), 'AccountSettingsPage');
+const BlockedUsersPage = lazyPage(() => import('./pages/settings/BlockedUsersPage.js'), 'BlockedUsersPage');
+const HelpPage = lazyPage(() => import('./pages/help/HelpPage.js'), 'HelpPage');
+const PlansPage = lazyPage(() => import('./pages/plans/PlansPage.js'), 'PlansPage');
+const PaymentHistoryPage = lazyPage(() => import('./pages/plans/PaymentHistoryPage.js'), 'PaymentHistoryPage');
+const AdminPaymentsPage = lazyPage(() => import('./pages/admin/AdminPaymentsPage.js'), 'AdminPaymentsPage');
+const AboutPage = lazyPage(() => import('./pages/public/AboutPage.js'), 'AboutPage');
+const HowItWorksPage = lazyPage(() => import('./pages/public/HowItWorksPage.js'), 'HowItWorksPage');
+const SuccessStoriesPage = lazyPage(() => import('./pages/public/SuccessStoriesPage.js'), 'SuccessStoriesPage');
+const ContactPage = lazyPage(() => import('./pages/public/ContactPage.js'), 'ContactPage');
+const FaqPage = lazyPage(() => import('./pages/public/FaqPage.js'), 'FaqPage');
+const PrivacyPolicyPage = lazyPage(() => import('./pages/public/PrivacyPolicyPage.js'), 'PrivacyPolicyPage');
+const TermsOfServicePage = lazyPage(() => import('./pages/public/TermsOfServicePage.js'), 'TermsOfServicePage');
+const SafetyCenterPage = lazyPage(() => import('./pages/public/SafetyCenterPage.js'), 'SafetyCenterPage');
+const GrievancePage = lazyPage(() => import('./pages/public/GrievancePage.js'), 'GrievancePage');
 
 const AppLayout: React.FC = () => {
   const location = useLocation();
@@ -71,8 +73,9 @@ const AppLayout: React.FC = () => {
 
   return (
     <div
-      className={`min-h-screen-safe flex flex-col overflow-x-clip ${isAdmin ? 'bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-900'
-        } ${isDashboard ? 'h-[100dvh] h-[100svh] overflow-hidden' : ''}`}
+      className={`min-h-screen-safe flex flex-col overflow-x-clip bg-slate-50 text-slate-900 ${
+        isDashboard ? 'h-[100dvh] h-[100svh] overflow-hidden' : ''
+      }`}
     >
       {isMarketingPage ? (
         <PublicHeader />
@@ -81,11 +84,11 @@ const AppLayout: React.FC = () => {
       )}
 
       <main className={`flex-1 min-w-0 ${isDashboard ? 'h-full overflow-hidden' : ''} ${!isLanding && !isAdmin && !isMarketingPage ? 'pb-20 md:pb-0' : ''}`}>
-        <Routes>
+        <Suspense fallback={<div className="p-8 text-center text-sm text-slate-500">Loading...</div>}>
+          <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/register" element={<Navigate to="/login" replace />} />
           <Route path="/login" element={<LoginPage />} />
-          {import.meta.env.DEV && <Route path="/dev-login" element={<DevLoginPage />} />}
           <Route path="/google-signup" element={<Navigate to="/login" replace />} />
           <Route path="/verify-otp" element={<Navigate to="/login" replace />} />
           <Route path="/login-otp" element={<Navigate to="/login" replace />} />
@@ -248,7 +251,7 @@ const AppLayout: React.FC = () => {
           <Route path="/admin" element={<AdminLayout />}>
             <Route path="dashboard" element={<AdminDashboardPage />} />
             <Route path="profiles" element={<AdminProfilesPage />} />
-            <Route path="photos" element={<AdminPhotosPage />} />
+            <Route path="photos" element={<Navigate to="/admin/dashboard" replace />} />
             <Route path="verification" element={<AdminVerificationPage />} />
             <Route path="reports" element={<AdminReportsPage />} />
             <Route path="users" element={<AdminUsersPage />} />
@@ -260,7 +263,8 @@ const AppLayout: React.FC = () => {
 
           {/* Catch-all */}
           <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+          </Routes>
+        </Suspense>
       </main>
 
       {/* Public Footer on Marketing Pages */}

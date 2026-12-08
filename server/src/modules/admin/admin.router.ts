@@ -1,5 +1,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { adminAuthService } from './admin.auth.service.js';
+import { googleOAuthService, GOOGLE_OAUTH_COOKIE } from '../auth/googleOAuth.service.js';
+import { loginRateLimiter } from '../../middleware/rateLimiter.js';
 import { adminDashboardService } from './admin.dashboard.service.js';
 import { adminModerationService } from './admin.moderation.service.js';
 import { adminReportsService } from './admin.reports.service.js';
@@ -19,6 +21,73 @@ import { prisma } from '../../services/prisma.js';
 export const adminRouter = Router();
 
 // ─── 1. Admin Authentication Endpoints (/api/admin/auth/*) ───────────────────
+adminRouter.get('/auth/config', (_req: Request, res: Response) => {
+  res.json({
+    success: true,
+    data: {
+      googleEnabled: googleOAuthService.isConfigured(),
+      demoLoginEnabled: config.DEMO_LOGIN_ENABLED === true && Boolean(config.DEMO_ADMIN_PASSWORD),
+    },
+  });
+});
+
+adminRouter.get('/auth/google', loginRateLimiter, (_req: Request, res: Response) => {
+  if (!googleOAuthService.isConfigured()) {
+    res.redirect(`${config.CLIENT_APP_URL}/admin/login?error=google_not_configured`);
+    return;
+  }
+  const { authUrl, stateCookieValue } = googleOAuthService.createAuthorizationRequest(true, 'admin');
+  res.cookie(GOOGLE_OAUTH_COOKIE, stateCookieValue, {
+    httpOnly: true,
+    secure: config.NODE_ENV === 'production',
+    sameSite: 'lax',
+    maxAge: 10 * 60 * 1000,
+    path: '/',
+  });
+  res.redirect(authUrl);
+});
+
+adminRouter.get('/auth/demo-info', (_req: Request, res: Response) => {
+  if (!config.DEMO_LOGIN_ENABLED || !config.DEMO_ADMIN_PASSWORD) {
+    res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Not found' } });
+    return;
+  }
+  res.json({
+    success: true,
+    data: {
+      email: 'demo-admin@bandhanika.example',
+      password: config.DEMO_ADMIN_PASSWORD,
+    },
+  });
+});
+
+adminRouter.post('/auth/demo-login', loginRateLimiter, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { email, password } = req.body as { email?: string; password?: string };
+    const { token, admin } = await adminAuthService.loginDemoAdmin(email || '', password || '', req);
+
+    const cookieName = config.ADMIN_COOKIE_NAME || 'bandhanika_admin_session';
+    const ttlHours = config.ADMIN_SESSION_TTL_HOURS || 8;
+
+    res.cookie(cookieName, token, {
+      httpOnly: true,
+      secure: config.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: ttlHours * 3600 * 1000,
+      path: '/',
+    });
+
+    res.json({
+      success: true,
+      message: 'Demo admin login successful',
+      token,
+      admin,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 adminRouter.post('/auth/login', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { email, password, totpCode } = req.body;
@@ -280,6 +349,115 @@ adminRouter.post(
         req
       );
       res.json({ success: true, data: result });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+adminRouter.delete(
+  '/moderation/users/:userId',
+  requireAdminAuth,
+  requireAdminRole(ADMIN_ROLES.SUPER_ADMIN),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const userId = req.params.userId!;
+      const reason = typeof req.body?.reason === 'string' && req.body.reason.trim()
+        ? req.body.reason.trim()
+        : 'Deleted by Super Admin';
+      await prisma.$transaction(async (tx: typeof prisma) => {
+        await tx.accountSession.deleteMany({ where: { userId } });
+        await tx.user.update({ where: { id: userId }, data: { accountStatus: 'DELETED' } });
+        await tx.profile.updateMany({ where: { userId }, data: { status: 'DELETED' } });
+        await tx.searchProfile.updateMany({ where: { userId }, data: { status: 'DELETED' } });
+      });
+      await adminAuditService.log({
+        adminId: req.adminUser!.id,
+        action: 'admin_delete_user',
+        targetType: 'user',
+        targetId: userId,
+        reason,
+        req,
+      });
+      res.json({ success: true, message: 'User marked as DELETED and sessions revoked.' });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+adminRouter.get(
+  '/interactions/overview',
+  requireAdminAuth,
+  requireAdminRole(
+    ADMIN_ROLES.SUPER_ADMIN,
+    ADMIN_ROLES.CUSTOMER_SUPPORT_ADMIN,
+    ADMIN_ROLES.CONTENT_MODERATOR
+  ),
+  async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      const [totalInterests, pendingInterests, acceptedInterests, activeConnections, recentInterests, recentConnections] =
+        await Promise.all([
+          prisma.interestRequest.count(),
+          prisma.interestRequest.count({ where: { status: 'PENDING' } }),
+          prisma.interestRequest.count({ where: { status: 'ACCEPTED' } }),
+          prisma.connection.count({ where: { status: 'ACTIVE' } }),
+          prisma.interestRequest.findMany({
+            orderBy: { createdAt: 'desc' },
+            take: 15,
+            select: {
+              id: true,
+              status: true,
+              createdAt: true,
+              sender: { select: { matrimonyId: true } },
+              recipient: { select: { matrimonyId: true } },
+            },
+          }),
+          prisma.connection.findMany({
+            orderBy: { createdAt: 'desc' },
+            take: 15,
+            select: {
+              id: true,
+              status: true,
+              userA: true,
+              userB: true,
+              createdAt: true,
+            },
+          }),
+        ]);
+
+      res.json({
+        success: true,
+        data: {
+          counts: { totalInterests, pendingInterests, acceptedInterests, activeConnections },
+          recentInterests: recentInterests.map((i: {
+            id: string;
+            status: string;
+            createdAt: Date;
+            sender: { matrimonyId: string };
+            recipient: { matrimonyId: string };
+          }) => ({
+            id: i.id,
+            status: i.status,
+            senderMatrimonyId: i.sender.matrimonyId,
+            recipientMatrimonyId: i.recipient.matrimonyId,
+            createdAt: i.createdAt.toISOString(),
+          })),
+          recentConnections: recentConnections.map((c: {
+            id: string;
+            status: string;
+            userA: string;
+            userB: string;
+            createdAt: Date;
+          }) => ({
+            id: c.id,
+            status: c.status,
+            userA: c.userA,
+            userB: c.userB,
+            createdAt: c.createdAt.toISOString(),
+          })),
+        },
+      });
     } catch (err) {
       next(err);
     }

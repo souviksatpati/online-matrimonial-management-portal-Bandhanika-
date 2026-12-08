@@ -8,6 +8,7 @@ export const referenceRouter = Router();
  * Optional ?category=religions|motherTongues|educationLevels|occupationSectors|employmentTypes|incomeRanges|residenceTypes
  */
 referenceRouter.get('/reference-data', (req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'public, max-age=86400');
   const category = req.query.category as string | undefined;
   if (category && category in REFERENCE_DATA) {
     res.json({
@@ -32,6 +33,7 @@ referenceRouter.get('/reference-data', (req: Request, res: Response) => {
  * Dependent Country > State > District > City lookup
  */
 referenceRouter.get('/locations', (req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'public, max-age=86400');
   const country = (req.query.country as string) || '';
   const state = (req.query.state as string) || '';
   const district = (req.query.district as string) || '';

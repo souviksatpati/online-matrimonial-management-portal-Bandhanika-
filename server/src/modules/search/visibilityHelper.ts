@@ -1,4 +1,5 @@
 import { prisma } from '../../services/prisma.js';
+import { config } from '../../config/index.js';
 
 /**
  * Computes all userIds that must be mutually hidden from `viewerId`
@@ -23,12 +24,28 @@ export async function getExcludedUserIds(viewerId: string): Promise<Set<string>>
   const viewerProfile = await prisma.user.findUnique({
     where: { id: viewerId },
     select: {
+      isDemo: true,
       matrimonyId: true,
       address: { select: { city: true } },
       careerDetails: { select: { companyName: true }, take: 1 },
       hiddenFromRules: { select: { ruleType: true, matchValue: true } },
     },
   });
+
+  // Demo isolation: demo users see ONLY demo users; real users see demo users ONLY if SHOW_DEMO_PROFILES_TO_REAL_USERS=true
+  if (viewerProfile?.isDemo) {
+    const realUsers = await prisma.user.findMany({
+      where: { isDemo: false },
+      select: { id: true },
+    });
+    for (const u of realUsers) excluded.add(u.id);
+  } else if (!config.SHOW_DEMO_PROFILES_TO_REAL_USERS) {
+    const demoUsers = await prisma.user.findMany({
+      where: { isDemo: true },
+      select: { id: true },
+    });
+    for (const u of demoUsers) excluded.add(u.id);
+  }
 
   // Viewer's own rules -> find matching target users
   const myRules = viewerProfile?.hiddenFromRules || [];

@@ -1,62 +1,81 @@
 # Bandhanika Production Deployment Guide
 
-Plain-language guide to hosting Bandhanika in production, estimated monthly costs in INR, SSL setup, and rollback steps.
+Plain-language guide to hosting Bandhanika in production, including exact environment variable **names** (never put real secrets in code or docs).
 
 ---
 
 ## 1. Architecture Summary
-Bandhanika has three pieces:
-1. **Frontend (`client/`)**: Static React + Vite build (`client/dist`), served over HTTPS via CDN.
-2. **Backend API + Socket.IO (`server/`)**: Node.js 22+ Express server (`server/dist/server.js`), handling REST APIs, real-time chat, and scheduled background jobs.
-3. **Database & Private Storage**: Managed PostgreSQL 16–18 + private S3-compatible bucket (AWS S3 `ap-south-1` Mumbai or Cloudflare R2) for photos and verification selfies.
-
-> **Important (D7):** In `NODE_ENV=production`, the server automatically **refuses to start** if any development mock (`mock` payment gateway, `manual_review` verification, `manual_stub` photo scanner, `console`/`mock` notifications, `local` storage without override, or `dev_` secrets) is left enabled.
+1. **Frontend (`client/`):** Static React + Vite build on **Vercel** (`https://bandhanika.vercel.app`). `client/vercel.json` rewrites `/api/:path*` to your always-on backend so session cookies are **first-party** (works in Chrome, Safari, and Brave).
+2. **Backend API (`server/`):** Always-on Node.js 22+ Express server on **Render** or **Railway** (same region as your database, e.g. Singapore `ap-southeast-1` or Mumbai `ap-south-1`).
+3. **Database:** Managed PostgreSQL (**Neon** or **Supabase**) in the **same region** as the backend, using a **pooled** connection string for `DATABASE_URL`.
+4. **Private Photo Storage:** **Cloudflare R2** (10 GB free/month, zero egress fee) or **Supabase Storage (S3 mode)** behind `STORAGE_PROVIDER=s3`.
 
 ---
 
-## 2. Two Recommended Hosting Options (India-Focused)
+## 2. Exact Environment Variable NAMES
 
-### Option A: Managed PaaS (Simplest — Recommended for Launch)
-- **Frontend:** Cloudflare Pages or Vercel (Free tier / ₹0 for starter traffic)
-- **Backend API + WebSockets:** Render (Standard Web Service, Singapore/Mumbai) or Railway (~₹1,500–₹2,200/month)
-- **PostgreSQL:** Neon, Supabase, or Render Managed Postgres (~₹1,300–₹2,100/month with daily automated backups)
-- **Private Photo Storage:** Cloudflare R2 or AWS S3 `ap-south-1` Mumbai (~₹150–₹400/month for first 50 GB)
-- **Estimated Total:** **~₹3,000 – ₹4,700 / month**
+### A. Frontend (Vercel Dashboard → Project → Settings → Environment Variables)
+- `VITE_APP_NAME` (optional, e.g. `Bandhanika`)
+> Note: Because `client/vercel.json` rewrites `/api/:path*` directly to your backend URL, the frontend uses relative `/api` calls and does not need `VITE_API_URL`. If you change your backend URL, update `destination` in `client/vercel.json`.
 
-### Option B: Single Cloud VPS / AWS Lightsail (Best Value at Scale)
-- **Server + Frontend (Nginx reverse proxy):** AWS Lightsail / DigitalOcean Bengaluru (4 GB RAM, 2 vCPU) (~₹1,700–₹2,000/month)
-- **Managed PostgreSQL:** DigitalOcean Managed DB / AWS RDS `db.t4g.micro` (~₹1,300–₹1,800/month)
-- **Private Photo Storage:** AWS S3 `ap-south-1` Mumbai (~₹150–₹400/month)
-- **Estimated Total:** **~₹3,150 – ₹4,200 / month**
+### B. Backend (Render / Railway Dashboard → Environment)
+**Core & Database:**
+- `NODE_ENV` (`production`)
+- `PORT` (`5000` or host default)
+- `DATABASE_URL` (pooled PostgreSQL connection string)
+- `DIRECT_URL` (optional direct PostgreSQL connection string for Prisma migrations)
+- `CLIENT_APP_URL` (`https://bandhanika.vercel.app`)
+- `CORS_ALLOWED_ORIGINS` (`https://bandhanika.vercel.app`)
+
+**Security Secrets (generate 64-char random strings; never reuse dev secrets):**
+- `SESSION_SECRET`
+- `CSRF_SECRET`
+- `FIELD_ENCRYPTION_KEY`
+- `PHOTO_SIGNING_SECRET`
+- `VERIFICATION_LINK_SIGNING_SECRET`
+
+**Google OAuth 2.0:**
+- `GOOGLE_CLIENT_ID`
+- `GOOGLE_CLIENT_SECRET`
+- `GOOGLE_REDIRECT_URI` (`https://bandhanika.vercel.app/api/auth/google/callback`)
+- `GOOGLE_CALLBACK_URL` (`https://bandhanika.vercel.app/api/auth/google/callback`)
+
+**Private Photo Storage (S3 / Cloudflare R2 / Supabase Storage):**
+- `STORAGE_PROVIDER` (`s3`)
+- `S3_BUCKET`
+- `S3_REGION` (`auto` for Cloudflare R2, or your Supabase/AWS region e.g. `ap-south-1`)
+- `S3_ENDPOINT` (e.g. `https://<account-id>.r2.cloudflarestorage.com` for R2, or `https://<project>.supabase.co/storage/v1/s3` for Supabase)
+- `S3_ACCESS_KEY_ID`
+- `S3_SECRET_ACCESS_KEY`
+- `PHOTO_SCANNER_PROVIDER` (`sharp_local` or `external`)
+- `AUTO_APPROVE_PHOTOS` (`true` for initial testing, `false` before real launch)
+
+**Email / Notifications & Verification:**
+- `NOTIFICATION_PROVIDER` (`smtp`)
+- `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`
+- `VERIFICATION_PROVIDER` (`manual_review`)
+- `ALLOW_MANUAL_VERIFICATION_IN_PROD` (`true`)
+
+**Demo & Admin Portal (Part B):**
+- `DEMO_LOGIN_ENABLED` (`true` for testing; **set `false` before real users join**)
+- `DEMO_SHARED_PASSWORD` (shared password for demo applicant accounts)
+- `SHOW_DEMO_PROFILES_TO_REAL_USERS` (`false`)
+- `ADMIN_ALLOWED_EMAILS` (comma-separated Google emails allowed into `/admin`)
+- `DEMO_ADMIN_PASSWORD` (password for the demo Super Admin account when `DEMO_LOGIN_ENABLED=true`)
+
+**Policy Flags:**
+- `REQUIRE_MANUAL_PROFILE_APPROVAL` (`false` for instant ACTIVE publishing, `true` when moderation team is ready)
+- `MARRIAGE_AGE_MALE_RESTRICTION` (`false`)
+- `ENABLE_DEV_LOGIN` (`false` — legacy flag, must remain `false` in production)
 
 ---
 
-## 3. SSL/TLS, Domain & Reverse Proxy Setup
-1. Point your domain (`bandhanika.com` and `api.bandhanika.com`) to your host or Cloudflare DNS.
-2. Enable **Full (Strict)** SSL/TLS with automatic HTTPS redirect.
-3. Set `CORS_ALLOWED_ORIGINS=https://bandhanika.com,https://www.bandhanika.com` on the backend.
-4. Ensure your reverse proxy forwards `Upgrade` and `Connection` headers for `/socket.io/` so real-time chat works over `wss://`.
-5. Keep `app.set('trust proxy', 1)` enabled (already set in `server/src/app.ts`) so secure cookies and rate limits work behind HTTPS proxies.
-
----
-
-## 4. First-Time Production Deploy Steps
-1. Copy `.env.example` to `.env` (or enter variables in your hosting dashboard) and generate **unique 64-character random secrets** for `SESSION_SECRET`, `CSRF_SECRET`, `FIELD_ENCRYPTION_KEY`, `PHOTO_SIGNING_SECRET`, and `VERIFICATION_LINK_SIGNING_SECRET`.
-2. Run database migrations:
+## 3. First-Time & Update Deploy Steps
+1. Run database migrations against your hosted DB (only when you are ready):
    ```bash
    npm --workspace=server exec -- prisma migrate deploy
    ```
-3. Create the initial Super Admin account (`npm run seed:admin` with `ADMIN_SEED_EMAIL` and a strong `ADMIN_SEED_PASSWORD`, then enable TOTP 2FA on first login). **Never** run `npm run seed:dev` in production.
-4. Build and start:
-   ```bash
-   npm run build
-   NODE_ENV=production node server/dist/server.js
-   ```
-5. Verify health check: `GET https://api.bandhanika.com/api/health` returns `{"status":"ok","database":"ok"}`.
-
----
-
-## 5. Rollback Procedure
-If a release introduces an error:
-1. **Code rollback:** Re-deploy the previous Git tag / container image in Render/Railway (or `git checkout <previous-tag> && npm run build && pm2 restart bandhanika`).
-2. **Database safety:** Prefer forward-only migrations. Never run `prisma migrate reset` on production. If a schema change must be reverted, take a snapshot first (`scripts/backup.ps1` or managed DB snapshot) and restore using `scripts/restore.ps1`.
+2. Build & start commands on Render/Railway:
+   - **Build:** `npm ci && npm --workspace=server run prisma:generate && npm --workspace=server run build`
+   - **Start:** `node server/dist/server.js`
+3. Verify `GET https://bandhanika.vercel.app/api/health` returns `{"status":"ok","database":"ok"}`.

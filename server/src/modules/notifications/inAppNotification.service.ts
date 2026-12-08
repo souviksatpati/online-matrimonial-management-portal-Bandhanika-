@@ -8,7 +8,8 @@ export type NotificationEventType =
   | 'interest_declined'
   | 'interest_expiring'
   | 'connection_ended'
-  | 'contact_share_request';
+  | 'contact_share_request'
+  | 'new_message';
 
 const EVENT_TO_PREF: Record<NotificationEventType, keyof PrefFlags> = {
   interest_received: 'interestReceived',
@@ -17,6 +18,7 @@ const EVENT_TO_PREF: Record<NotificationEventType, keyof PrefFlags> = {
   interest_expiring: 'interestExpiring',
   connection_ended: 'connectionEnded',
   contact_share_request: 'contactShareRequest',
+  new_message: 'messageReceived',
 };
 
 interface PrefFlags {
@@ -26,6 +28,7 @@ interface PrefFlags {
   interestExpiring: boolean;
   connectionEnded: boolean;
   contactShareRequest: boolean;
+  messageReceived: boolean;
 }
 
 export const UpdateNotifPrefSchema = z.object({
