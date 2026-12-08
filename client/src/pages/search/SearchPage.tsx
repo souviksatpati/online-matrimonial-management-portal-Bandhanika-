@@ -3,9 +3,10 @@ import { discoveryService, SearchCard, SearchFilters } from '../../services/disc
 import { ProfileCard } from '../../components/discovery/ProfileCard.js';
 import { Search, SlidersHorizontal, RotateCcw, BookmarkPlus, Trash2, X } from 'lucide-react';
 import { Sheet } from '../../components/ui/Sheet.js';
+import { ErrorRetryBanner } from '../../components/ui/ErrorRetryBanner.js';
 
 const DEFAULT_FILTERS: SearchFilters = {
-  gender: 'default',
+  gender: 'any',
   ageMin: 21,
   ageMax: 35,
   maritalStatus: '',
@@ -49,6 +50,12 @@ export const SearchPage: React.FC = () => {
       setTotal(res.total);
       setShortlistedIds(new Set(sl.map((s) => s.profile.userId)));
       setSavedSearches(saved);
+      // Prefetch next page in the background if more results exist
+      const currentPage = activeFilters.page || 1;
+      const limit = activeFilters.limit || 12;
+      if (currentPage * limit < res.total) {
+        void discoveryService.searchProfiles({ ...activeFilters, page: currentPage + 1 }).catch(() => {});
+      }
     } catch (err: any) {
       setError(err?.response?.data?.error?.message || 'Unable to perform search.');
     } finally {
@@ -213,7 +220,8 @@ export const SearchPage: React.FC = () => {
                 onChange={(e) => setFilters((f) => ({ ...f, gender: e.target.value, page: 1 }))}
                 className="w-full rounded-lg border border-slate-300 px-2.5 py-2 bg-white"
               >
-                <option value="any">Preference Default / Any</option>
+                <option value="any">Preference Default</option>
+                <option value="all">All Genders</option>
                 <option value="female">Female</option>
                 <option value="male">Male</option>
               </select>
@@ -419,11 +427,9 @@ export const SearchPage: React.FC = () => {
               ))}
             </div>
           )}
-          {!loading && !error && (
-            <div className="flex items-center justify-between text-xs font-semibold text-slate-600">
-              <span>Showing {items.length} of {total} active profiles</span>
-            </div>
-          )}
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-600">
+            <span>Showing {items.length} of {total} active profiles</span>
+          </div>
 
           {loading ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
@@ -432,16 +438,7 @@ export const SearchPage: React.FC = () => {
               ))}
             </div>
           ) : error ? (
-            <div className="p-6 rounded-2xl bg-rose-50 border border-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="text-sm text-rose-800 font-medium">{error}</div>
-              <button
-                type="button"
-                onClick={() => runSearch(filters)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#C81E3D] text-white text-xs font-bold hover:bg-[#A61731] self-start sm:self-auto"
-              >
-                Retry
-              </button>
-            </div>
+            <ErrorRetryBanner message={error} onRetry={() => runSearch(filters)} retrying={loading} />
           ) : items.length === 0 ? (
             <div className="p-12 text-center bg-white rounded-2xl border border-slate-200 space-y-2">
               <p className="text-base font-bold text-slate-800">No profiles matched your filters</p>
@@ -522,7 +519,8 @@ export const SearchPage: React.FC = () => {
               onChange={(e) => setFilters((f) => ({ ...f, gender: e.target.value, page: 1 }))}
               className="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 py-2 bg-white"
             >
-              <option value="any">Preference Default / Any</option>
+              <option value="any">Preference Default</option>
+              <option value="all">All Genders</option>
               <option value="female">Female</option>
               <option value="male">Male</option>
             </select>

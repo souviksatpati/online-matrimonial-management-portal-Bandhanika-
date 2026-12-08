@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { prisma } from '../../services/prisma.js';
 import { getExcludedUserIds } from '../search/visibilityHelper.js';
-import { toSearchCard, SearchCardDto } from '../search/search.service.js';
+import { toSearchCard, enrichSearchCards, SearchCardDto } from '../search/search.service.js';
 
 export interface MatchingWeights {
   age: number;
@@ -358,7 +358,43 @@ export class MatchingService {
     }
 
     results.sort((a, b) => b.matchScore - a.matchScore);
-    return results;
+    const enriched = await enrichSearchCards(
+      results.map((r) => ({
+        userId: r.profile.userId,
+        matrimonyId: r.profile.matrimonyId,
+        fullName: r.profile.fullName,
+        gender: r.profile.gender,
+        age: r.profile.age,
+        heightCm: r.profile.heightCm,
+        maritalStatus: r.profile.maritalStatus,
+        religion: r.profile.religion,
+        community: r.profile.community,
+        motherTongue: r.profile.motherTongue,
+        highestEducation: r.profile.highestEducation,
+        occupation: r.profile.occupation,
+        city: r.profile.city,
+        state: r.profile.state,
+        diet: r.profile.diet,
+        verificationLevel: r.profile.verificationLevel,
+        familyAssistedLabel: r.profile.familyAssistedLabel,
+        hasApprovedPhoto: r.profile.hasApprovedPhoto,
+        mainPhotoId: null,
+      })),
+      viewerId
+    );
+    const enrichedMap = new Map(enriched.map((c) => [c.userId, c]));
+    return results.map((r) => {
+      const e = enrichedMap.get(r.profile.userId);
+      return e
+        ? {
+            ...r,
+            profile: {
+              ...e,
+              mainPhotoUrl: r.profile.mainPhotoUrl,
+            },
+          }
+        : r;
+    });
   }
 
   /**
@@ -432,7 +468,7 @@ export class MatchingService {
       take: 20,
     });
 
-    return rows.map((r: Parameters<typeof toSearchCard>[0]) => toSearchCard(r, viewerId));
+    return enrichSearchCards(rows, viewerId);
   }
 
   async recordNotInterested(viewerId: string, body: unknown) {

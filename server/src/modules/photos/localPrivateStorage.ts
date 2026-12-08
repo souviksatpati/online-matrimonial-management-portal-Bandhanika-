@@ -51,7 +51,7 @@ export class LocalPrivateStorage implements StorageInterface {
   }
 }
 
-import { S3PrivateStorage } from './s3Storage.js';
+import { S3CompatibleStorage } from './s3Storage.js';
 
 export const storageService: StorageInterface =
-  config.STORAGE_PROVIDER === 's3' ? new S3PrivateStorage() : new LocalPrivateStorage();
+  config.STORAGE_PROVIDER === 's3' ? new S3CompatibleStorage() : new LocalPrivateStorage();

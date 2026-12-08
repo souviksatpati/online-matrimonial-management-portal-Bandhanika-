@@ -1,3 +1,5 @@
+import { api, fetchCsrfToken } from './api.js';
+
 const API_BASE = '/api/admin';
 
 export interface AdminUser {
@@ -29,27 +31,30 @@ class AdminService {
   }
 
   async login(email: string, password: string, totpCode?: string) {
-    const res = await fetch(`${API_BASE}/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password, totpCode }),
-      credentials: 'include',
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.message || 'Login failed');
-    if (data.token) {
-      localStorage.setItem('bandhanika_admin_token', data.token);
+    try {
+      const res = await api.post('/admin/auth/login', { email, password, totpCode });
+      const data = res.data;
+      if (data.token) {
+        localStorage.setItem('bandhanika_admin_token', data.token);
+      }
+      return data;
+    } catch (err: any) {
+      const msg =
+        err?.response?.data?.error?.message ||
+        err?.response?.data?.message ||
+        'Login failed';
+      throw new Error(msg);
     }
-    return data;
   }
 
   async logout() {
     try {
-      await fetch(`${API_BASE}/auth/logout`, {
-        method: 'POST',
-        headers: this.getHeaders(),
-        credentials: 'include',
-      });
+      await fetchCsrfToken();
+      await api.post(
+        '/admin/auth/logout',
+        {},
+        { headers: this.getHeaders() }
+      );
     } finally {
       localStorage.removeItem('bandhanika_admin_token');
     }

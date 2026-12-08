@@ -1,5 +1,5 @@
 import { api } from './api.js';
-import { cachedFetch } from '../utils/queryCache.js';
+import { cachedFetch } from '../utils/apiCache.js';
 
 export interface SearchCard {
   userId: string;
@@ -23,8 +23,9 @@ export interface SearchCard {
   familyAssistedLabel: boolean;
   hasApprovedPhoto: boolean;
   mainPhotoUrl: string | null;
-  mainPhotoBlur?: string | null;
+  mainPhotoBlurUrl?: string | null;
   isDemo?: boolean;
+  isConnected?: boolean;
 }
 
 export interface MatchResult {
@@ -65,9 +66,9 @@ export const discoveryService = {
         cleanParams[k] = v;
       }
     });
-    const key = `search:${JSON.stringify(cleanParams)}`;
+    const cacheKey = `search:${JSON.stringify(cleanParams)}`;
     return cachedFetch(
-      key,
+      cacheKey,
       async () => {
         const res = await api.get('/search/profiles', { params: cleanParams });
         return res.data.data as { items: SearchCard[]; total: number; page: number; limit: number };
@@ -94,10 +95,10 @@ export const discoveryService = {
   },
 
   prefetchPublicProfile(matrimonyId: string) {
-    void this.getPublicProfile(matrimonyId).catch(() => undefined);
+    void this.getPublicProfile(matrimonyId).catch(() => {});
   },
 
-  async getMatches(tab: 'daily' | 'recommended' | 'mutual') {
+  async getMatches(tab: 'recommended' | 'mutual') {
     return cachedFetch(
       `matches:${tab}`,
       async () => {

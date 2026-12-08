@@ -15,6 +15,7 @@ authRouter.get('/csrf-token', (req, res) => authController.getCsrfToken(req, res
 
 // Registration & Verification
 authRouter.post('/register', registerRateLimiter, (req, res, next) => authController.register(req, res, next));
+authRouter.post('/email-register', registerRateLimiter, (req, res, next) => authController.emailRegister(req, res, next));
 authRouter.post('/resend-otp', otpRateLimiter, (req, res, next) => authController.resendOtp(req, res, next));
 authRouter.post('/verify-email', otpRateLimiter, (req, res, next) => authController.verifyEmail(req, res, next));
 authRouter.post('/verify-mobile', otpRateLimiter, (req, res, next) => authController.verifyMobile(req, res, next));
@@ -29,6 +30,10 @@ authRouter.get('/google/callback', loginRateLimiter, (req, res) =>
 authRouter.get('/demo-accounts', (req, res, next) => authController.getDemoAccounts(req, res, next));
 authRouter.post('/demo-login', loginRateLimiter, (req, res, next) =>
   authController.demoLogin(req, res, next)
+);
+authRouter.get('/dev-users', (req, res, next) => authController.getDevUsers(req, res, next));
+authRouter.post('/dev-login', loginRateLimiter, (req, res, next) =>
+  authController.devLogin(req, res, next)
 );
 authRouter.post('/login-otp/request', otpRateLimiter, (req, res, next) =>
   authController.requestMobileLoginOtp(req, res, next)

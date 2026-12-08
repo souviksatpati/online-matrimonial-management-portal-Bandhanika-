@@ -65,6 +65,7 @@ export class PhotoController {
       const { buffer, contentType } = await photoService.serveAuthorizedPhoto(photoId, req.user.id, {
         exp: req.query.exp as string | undefined,
         thumb: req.query.thumb as string | undefined,
+        size: req.query.size as string | undefined,
         sig: req.query.sig as string | undefined,
       });
 

@@ -1,6 +1,6 @@
 interface CacheEntry<T> {
   data: T;
-  timestamp: number;
+  expiresAt: number;
 }
 
 const store = new Map<string, CacheEntry<unknown>>();
@@ -12,17 +12,19 @@ export async function cachedFetch<T>(
   staleTimeMs = 60_000
 ): Promise<T> {
   const now = Date.now();
-  const hit = store.get(key) as CacheEntry<T> | undefined;
-  if (hit && now - hit.timestamp < staleTimeMs) {
-    return hit.data;
+  const existing = store.get(key) as CacheEntry<T> | undefined;
+  if (existing && existing.expiresAt > now) {
+    return existing.data;
   }
 
   const pending = inflight.get(key) as Promise<T> | undefined;
-  if (pending) return pending;
+  if (pending) {
+    return pending;
+  }
 
   const promise = fetcher()
     .then((data) => {
-      store.set(key, { data, timestamp: Date.now() });
+      store.set(key, { data, expiresAt: Date.now() + staleTimeMs });
       inflight.delete(key);
       return data;
     })
@@ -35,10 +37,10 @@ export async function cachedFetch<T>(
   return promise;
 }
 
-export function invalidateCachePrefix(prefix: string) {
-  for (const k of store.keys()) {
-    if (k.startsWith(prefix)) {
-      store.delete(k);
+export function invalidateCachePrefix(prefix: string): void {
+  for (const key of store.keys()) {
+    if (key.startsWith(prefix)) {
+      store.delete(key);
     }
   }
 }

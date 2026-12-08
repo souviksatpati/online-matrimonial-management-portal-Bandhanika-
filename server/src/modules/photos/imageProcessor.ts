@@ -66,7 +66,7 @@ export async function processUploadedImage(
   const mainBuffer = await sharp(rawBuffer)
     .rotate()
     .resize({ width: 1280, height: 1280, fit: 'inside', withoutEnlargement: true })
-    .webp({ quality: 85 })
+    .webp({ quality: 84 })
     .toBuffer();
 
   const mainMeta = await sharp(mainBuffer).metadata();
@@ -74,16 +74,16 @@ export async function processUploadedImage(
   // Card (~480px WebP)
   const cardBuffer = await sharp(mainBuffer)
     .resize({ width: 480, height: 480, fit: 'inside', withoutEnlargement: true })
-    .webp({ quality: 82 })
+    .webp({ quality: 80 })
     .toBuffer();
 
   // Thumbnail (~160px WebP)
   const thumbnailBuffer = await sharp(mainBuffer)
     .resize({ width: 160, height: 160, fit: 'inside', withoutEnlargement: true })
-    .webp({ quality: 78 })
+    .webp({ quality: 76 })
     .toBuffer();
 
-  // Tiny blur placeholder (~20px WebP)
+  // Tiny blur placeholder (~20px WebP stored in DB)
   const blurBuffer = await sharp(mainBuffer)
     .resize({ width: 20, height: 20, fit: 'inside', withoutEnlargement: true })
     .webp({ quality: 50 })

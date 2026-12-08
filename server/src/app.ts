@@ -1,8 +1,11 @@
+import fs from 'fs/promises';
+import path from 'path';
 import express, { Express, Request, Response } from 'express';
 import cookieParser from 'cookie-parser';
 import { CONSTANTS } from './config/constants.js';
+import { config } from './config/index.js';
+import { adminAuthService } from './modules/admin/admin.auth.service.js';
 import { helmetMiddleware, corsMiddleware } from './middleware/security.js';
-import { gzipCompression } from './middleware/compression.js';
 import { requestLogger } from './middleware/requestLogger.js';
 import { csrfProtection } from './middleware/csrf.js';
 import { apiRateLimiter } from './middleware/rateLimiter.js';
@@ -16,7 +19,7 @@ import { matchesRouter } from './modules/matches/matches.router.js';
 import { shortlistRouter } from './modules/shortlist/shortlist.router.js';
 import { interestRouter } from './modules/interests/interest.router.js';
 import { connectionRouter, contactRequestRouter } from './modules/connections/connection.router.js';
-import { chatRouter } from './modules/chat/chat.router.js';
+import { messageRouter } from './modules/messages/message.router.js';
 import { notificationsRouter } from './modules/notifications/notifications.router.js';
 import { adminRouter, publicSupportRouter, publicCmsRouter } from './modules/admin/admin.router.js';
 import { verificationRouter } from './modules/verification/verification.router.js';
@@ -33,7 +36,7 @@ import { startAccountPurgeScheduler } from './modules/jobs/accountPurge.job.js';
 import { startInactivityScheduler } from './modules/jobs/inactivity.job.js';
 import { startSubscriptionExpiryScheduler } from './modules/jobs/subscriptionExpiry.job.js';
 import { NotFoundError } from './utils/errors.js';
-import { isDatabaseConnected } from './services/prisma.js';
+import { pingDatabase, prisma } from './services/prisma.js';
 
 export const createApp = (): Express => {
   const app = express();
@@ -41,10 +44,9 @@ export const createApp = (): Express => {
   // 1. Trust proxy if behind reverse proxy
   app.set('trust proxy', 1);
 
-  // 2. Security Headers (Helmet), CORS & Gzip Compression
+  // 2. Security Headers (Helmet) & CORS
   app.use(helmetMiddleware);
   app.use(corsMiddleware);
-  app.use(gzipCompression);
 
   // 3. Body parsers with safe payload limits
   app.use(express.json({ limit: '1mb' }));
@@ -98,13 +100,85 @@ export const createApp = (): Express => {
     `);
   });
 
-  // 7. Health check endpoint (exempt from CSRF)
-  app.get('/api/health', (_req: Request, res: Response) => {
-    const dbConnected = isDatabaseConnected();
-    res.json({
+  // 7. Health check endpoints (exempt from CSRF)
+  app.get('/api/health', async (_req: Request, res: Response) => {
+    const dbConnected = await pingDatabase();
+    res.status(dbConnected ? 200 : 503).json({
       status: dbConnected ? 'ok' : 'database unavailable',
       service: 'bandhanika-api',
-      database: dbConnected ? 'ok' : 'database unavailable',
+      database: dbConnected ? 'connected' : 'disconnected',
+      mode: config.NODE_ENV,
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  app.get('/api/health/full', async (req: Request, res: Response) => {
+    const secretHeader = req.headers['x-health-secret'];
+    const hasSecret = Boolean(config.HEALTH_SECRET && secretHeader === config.HEALTH_SECRET);
+    let isAdmin = false;
+    if (!hasSecret) {
+      const adminCookieName = config.ADMIN_COOKIE_NAME || 'bandhanika_admin_session';
+      const adminToken = req.cookies?.[adminCookieName];
+      if (adminToken) {
+        const session = await adminAuthService.validateSession(adminToken).catch(() => null);
+        isAdmin = Boolean(session);
+      }
+    }
+    if (!hasSecret && !isAdmin) {
+      res.status(403).json({
+        success: false,
+        error: { code: 'FORBIDDEN', message: 'Admin session or health secret required.' },
+      });
+      return;
+    }
+
+    const dbConnected = await pingDatabase();
+    let migrationsUpToDate = false;
+    let latestMigration: string | null = null;
+    if (dbConnected) {
+      try {
+        const rows = (await prisma.$queryRaw`
+          SELECT migration_name FROM _prisma_migrations
+          WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL
+          ORDER BY finished_at DESC LIMIT 1
+        `) as Array<{ migration_name: string }>;
+        latestMigration = rows[0]?.migration_name ?? null;
+        const pending = (await prisma.$queryRaw`
+          SELECT count(*)::int AS cnt FROM _prisma_migrations
+          WHERE finished_at IS NULL AND rolled_back_at IS NULL
+        `) as Array<{ cnt: number }>;
+        migrationsUpToDate = Boolean(latestMigration) && (pending[0]?.cnt ?? 0) === 0;
+      } catch {
+        migrationsUpToDate = false;
+      }
+    }
+
+    let storageReachable = false;
+    if (config.STORAGE_PROVIDER === 'local') {
+      try {
+        const dir = path.resolve(process.cwd(), config.LOCAL_PRIVATE_UPLOAD_DIR);
+        await fs.mkdir(dir, { recursive: true });
+        await fs.access(dir);
+        storageReachable = true;
+      } catch {
+        storageReachable = false;
+      }
+    } else {
+      storageReachable = Boolean(config.S3_BUCKET && config.S3_ENDPOINT && config.S3_ACCESS_KEY_ID && config.S3_SECRET_ACCESS_KEY);
+    }
+
+    res.status(dbConnected && storageReachable ? 200 : 503).json({
+      status: dbConnected && migrationsUpToDate && storageReachable ? 'ok' : 'degraded',
+      mode: config.NODE_ENV,
+      database: dbConnected ? 'connected' : 'disconnected',
+      migrations: {
+        upToDate: migrationsUpToDate,
+        latestMigration,
+      },
+      storage: {
+        provider: config.STORAGE_PROVIDER,
+        reachable: storageReachable,
+      },
       timestamp: new Date().toISOString(),
     });
   });
@@ -123,8 +197,8 @@ export const createApp = (): Express => {
   app.use('/api/photo-access', photoAccessRouter);
   app.use('/api/interests', interestRouter);
   app.use('/api/connections', connectionRouter);
-  app.use('/api/chat', chatRouter);
   app.use('/api/contact-requests', contactRequestRouter);
+  app.use('/api/messages', messageRouter);
   app.use('/api', channelRouter);
   app.use('/api/notifications', notificationsRouter);
   app.use('/api/settings/privacy', privacyRouter);

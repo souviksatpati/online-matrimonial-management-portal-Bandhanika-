@@ -67,8 +67,8 @@ export const AdminUsersPage: React.FC = () => {
         await adminService.banUser(selectedUser.id, secondaryAdminId.trim(), reason);
         setFeedbackMsg({ type: 'success', text: `User ${selectedUser.fullName} permanently banned.` });
       } else if (actionType === 'delete') {
-        await api.delete(`/admin/users/${selectedUser.id}`, { data: { reason } });
-        setFeedbackMsg({ type: 'success', text: `User ${selectedUser.fullName} deleted.` });
+        await api.delete(`/admin/moderation/users/${selectedUser.id}`, { data: { reason } });
+        setFeedbackMsg({ type: 'success', text: `User ${selectedUser.fullName} marked as DELETED.` });
       }
       setActionModalOpen(false);
       loadUsers();
@@ -83,12 +83,12 @@ export const AdminUsersPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-bold text-white">User Moderation & Enforcement</h2>
-          <p className="text-xs text-slate-400 mt-1">
+          <h2 className="text-xl font-bold text-slate-900">User Moderation & Enforcement</h2>
+          <p className="text-xs text-slate-500 mt-1">
             Search applicant accounts, issue temporary suspensions, or execute co-signed permanent bans (§10.3).
           </p>
         </div>
-        <span className="text-xs bg-slate-900 text-slate-300 px-3 py-1.5 rounded-lg border border-slate-800 font-semibold">
+        <span className="text-xs bg-white text-slate-700 px-3 py-1.5 rounded-lg border border-slate-200 font-semibold shadow-sm">
           {total} Total Matching Accounts
         </span>
       </div>
@@ -97,8 +97,8 @@ export const AdminUsersPage: React.FC = () => {
         <div
           className={`p-3 rounded-lg text-sm flex items-center justify-between ${
             feedbackMsg.type === 'success'
-              ? 'bg-emerald-950 text-emerald-200 border border-emerald-800'
-              : 'bg-rose-950 text-rose-200 border border-rose-800'
+              ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+              : 'bg-rose-50 text-rose-800 border border-rose-200'
           }`}
         >
           <span>{feedbackMsg.text}</span>
@@ -115,12 +115,12 @@ export const AdminUsersPage: React.FC = () => {
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Search by name, email, mobile or Matrimony ID..."
-          className="flex-1 min-w-[240px] px-3.5 py-2 rounded-lg bg-slate-900 border border-slate-800 text-white placeholder-slate-500 text-xs focus:outline-none focus:border-rose-500"
+          className="flex-1 min-w-[240px] px-3.5 py-2 rounded-lg bg-white border border-slate-300 text-slate-900 placeholder-slate-400 text-xs focus:outline-none focus:border-[#C81E3D]"
         />
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="px-3 py-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-slate-300 focus:outline-none focus:border-rose-500"
+          className="px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-700 focus:outline-none focus:border-[#C81E3D]"
         >
           <option value="">All Account Statuses</option>
           <option value="active">Active</option>
@@ -130,16 +130,16 @@ export const AdminUsersPage: React.FC = () => {
         </select>
         <button
           type="submit"
-          className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-xs font-semibold"
+          className="px-4 py-2 bg-[#C81E3D] hover:bg-[#a81832] text-white rounded-lg text-xs font-semibold"
         >
           Search
         </button>
       </form>
 
       {/* Users Table */}
-      <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-lg">
+      <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
         {loading ? (
-          <div className="p-8 text-center text-slate-400">Loading user accounts...</div>
+          <div className="p-8 text-center text-slate-500">Loading user accounts...</div>
         ) : users.length === 0 ? (
           <div className="p-12 text-center text-slate-500">
             <span className="text-3xl block mb-2">👤</span>
@@ -154,18 +154,18 @@ export const AdminUsersPage: React.FC = () => {
               {
                 key: 'applicant',
                 header: 'Applicant',
-                render: (u) => <span className="font-semibold text-slate-200">{u.fullName}</span>,
+                render: (u) => <span className="font-semibold text-slate-900">{u.fullName}</span>,
               },
               {
                 key: 'matrimonyId',
                 header: 'Matrimony ID',
-                render: (u) => <span className="font-mono text-slate-400">{u.matrimonyId}</span>,
+                render: (u) => <span className="font-mono text-slate-600">{u.matrimonyId}</span>,
               },
               {
                 key: 'contact',
                 header: 'Contact',
                 render: (u) => (
-                  <div className="text-slate-300">
+                  <div className="text-slate-700">
                     <div className="break-all">{u.email}</div>
                     <div className="text-[11px] text-slate-500">{u.mobile}</div>
                   </div>
@@ -178,12 +178,12 @@ export const AdminUsersPage: React.FC = () => {
                   <span
                     className={`px-2 py-0.5 rounded text-[11px] font-semibold uppercase ${
                       u.accountStatus === 'active'
-                        ? 'bg-emerald-950 text-emerald-300 border border-emerald-800'
+                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                         : u.accountStatus === 'suspended'
-                        ? 'bg-amber-950 text-amber-300 border border-amber-800'
+                        ? 'bg-amber-50 text-amber-700 border border-amber-200'
                         : u.accountStatus === 'banned'
-                        ? 'bg-rose-950 text-rose-300 border border-rose-800'
-                        : 'bg-slate-800 text-slate-300'
+                        ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                        : 'bg-slate-100 text-slate-700'
                     }`}
                   >
                     {u.accountStatus}
@@ -193,7 +193,7 @@ export const AdminUsersPage: React.FC = () => {
               {
                 key: 'verification',
                 header: 'Verification',
-                render: (u) => <span className="text-slate-300">Level {u.verificationLevel}</span>,
+                render: (u) => <span className="text-slate-700">Level {u.verificationLevel}</span>,
               },
               {
                 key: 'actions',
@@ -203,34 +203,34 @@ export const AdminUsersPage: React.FC = () => {
                   <div className="flex justify-end gap-1.5">
                     <button
                       onClick={() => openActionModal(u, 'hide')}
-                      className="min-h-[36px] px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded font-medium border border-slate-700"
+                      className="min-h-[36px] px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded font-medium border border-slate-300"
                     >
                       Hide
                     </button>
                     {u.accountStatus === 'suspended' ? (
                       <button
                         onClick={() => openActionModal(u, 'restore')}
-                        className="min-h-[36px] px-2.5 py-1 bg-emerald-800 hover:bg-emerald-700 text-emerald-100 rounded font-medium"
+                        className="min-h-[36px] px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded font-medium"
                       >
                         Restore
                       </button>
                     ) : (
                       <button
                         onClick={() => openActionModal(u, 'suspend')}
-                        className="min-h-[36px] px-2.5 py-1 bg-amber-800 hover:bg-amber-700 text-amber-100 rounded font-medium"
+                        className="min-h-[36px] px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded font-medium"
                       >
                         Suspend
                       </button>
                     )}
                     <button
                       onClick={() => openActionModal(u, 'ban')}
-                      className="min-h-[36px] px-2.5 py-1 bg-rose-900 hover:bg-rose-800 text-rose-100 rounded font-medium"
+                      className="min-h-[36px] px-2.5 py-1 bg-rose-700 hover:bg-rose-800 text-white rounded font-medium"
                     >
                       Ban
                     </button>
                     <button
                       onClick={() => openActionModal(u, 'delete')}
-                      className="min-h-[36px] px-2.5 py-1 bg-slate-950 hover:bg-rose-950 text-rose-300 rounded font-medium border border-rose-900/60"
+                      className="min-h-[36px] px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded font-medium"
                     >
                       Delete
                     </button>
@@ -242,30 +242,36 @@ export const AdminUsersPage: React.FC = () => {
               <>
                 <button
                   onClick={() => openActionModal(u, 'hide')}
-                  className="min-h-[44px] px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-semibold border border-slate-700"
+                  className="min-h-[44px] px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold border border-slate-300"
                 >
                   Hide
                 </button>
                 {u.accountStatus === 'suspended' ? (
                   <button
                     onClick={() => openActionModal(u, 'restore')}
-                    className="min-h-[44px] px-3 py-1.5 bg-emerald-800 text-emerald-100 rounded-lg text-xs font-semibold"
+                    className="min-h-[44px] px-3 py-1.5 bg-emerald-600 text-white rounded-lg text-xs font-semibold"
                   >
                     Restore
                   </button>
                 ) : (
                   <button
                     onClick={() => openActionModal(u, 'suspend')}
-                    className="min-h-[44px] px-3 py-1.5 bg-amber-800 text-amber-100 rounded-lg text-xs font-semibold"
+                    className="min-h-[44px] px-3 py-1.5 bg-amber-600 text-white rounded-lg text-xs font-semibold"
                   >
                     Suspend
                   </button>
                 )}
                 <button
                   onClick={() => openActionModal(u, 'ban')}
-                  className="min-h-[44px] px-3 py-1.5 bg-rose-900 text-rose-100 rounded-lg text-xs font-semibold"
+                  className="min-h-[44px] px-3 py-1.5 bg-rose-700 text-white rounded-lg text-xs font-semibold"
                 >
                   Ban
+                </button>
+                <button
+                  onClick={() => openActionModal(u, 'delete')}
+                  className="min-h-[44px] px-3 py-1.5 bg-rose-50 text-rose-700 border border-rose-200 rounded-lg text-xs font-semibold"
+                >
+                  Delete
                 </button>
               </>
             )}
@@ -275,19 +281,19 @@ export const AdminUsersPage: React.FC = () => {
 
       {/* Moderation Action Dialog */}
       {actionModalOpen && selectedUser && (
-        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-700 rounded-xl max-w-md w-full max-h-[90dvh] overflow-y-auto p-5 sm:p-6 space-y-4">
-            <h3 className="text-base font-bold text-white capitalize">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-2xl max-w-md w-full max-h-[90dvh] overflow-y-auto p-5 sm:p-6 space-y-4 shadow-xl">
+            <h3 className="text-base font-bold text-slate-900 capitalize">
               {actionType === 'ban' ? 'Permanent Account Ban (§10.3)' : `${actionType} User Account`}
             </h3>
-            <p className="text-xs text-slate-400">
-              Target: <span className="text-white font-semibold">{selectedUser.fullName}</span> (
+            <p className="text-xs text-slate-500">
+              Target: <span className="text-slate-900 font-semibold">{selectedUser.fullName}</span> (
               {selectedUser.matrimonyId})
             </p>
 
             {actionType === 'suspend' && (
               <div>
-                <label className="block text-xs font-semibold text-slate-300 uppercase mb-1">
+                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
                   Suspension Duration (Days)
                 </label>
                 <input
@@ -296,17 +302,17 @@ export const AdminUsersPage: React.FC = () => {
                   max={365}
                   value={suspendDays}
                   onChange={(e) => setSuspendDays(parseInt(e.target.value, 10))}
-                  className="w-full p-2 bg-slate-950 border border-slate-700 rounded text-xs text-white"
+                  className="w-full p-2 bg-white border border-slate-300 rounded text-xs text-slate-900"
                 />
               </div>
             )}
 
             {actionType === 'ban' && (
-              <div className="bg-rose-950/40 border border-rose-800/80 p-3 rounded-lg space-y-2">
-                <span className="text-[11px] font-semibold text-rose-300 uppercase block">
+              <div className="bg-rose-50 border border-rose-200 p-3 rounded-lg space-y-2">
+                <span className="text-[11px] font-semibold text-rose-700 uppercase block">
                   Two-Reviewer Requirement (§10.3 / D3)
                 </span>
-                <p className="text-[11px] text-slate-300">
+                <p className="text-[11px] text-slate-600">
                   Permanent ban requires co-signing by a secondary administrator. Enter their Admin ID or Email:
                 </p>
                 <input
@@ -315,13 +321,13 @@ export const AdminUsersPage: React.FC = () => {
                   value={secondaryAdminId}
                   onChange={(e) => setSecondaryAdminId(e.target.value)}
                   placeholder="Secondary Reviewer Admin UUID..."
-                  className="w-full p-2 bg-slate-950 border border-slate-700 rounded text-xs text-white"
+                  className="w-full p-2 bg-white border border-slate-300 rounded text-xs text-slate-900"
                 />
               </div>
             )}
 
             <div>
-              <label className="block text-xs font-semibold text-slate-300 uppercase mb-1">
+              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
                 Reason (Logged to Append-Only Audit Trail)
               </label>
               <textarea
@@ -329,21 +335,21 @@ export const AdminUsersPage: React.FC = () => {
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="Specific reason for this enforcement action..."
                 rows={3}
-                className="w-full p-2 bg-slate-950 border border-slate-700 rounded text-xs text-white focus:outline-none focus:border-rose-500"
+                className="w-full p-2 bg-white border border-slate-300 rounded text-xs text-slate-900 focus:outline-none focus:border-[#C81E3D]"
               />
             </div>
 
             <div className="flex justify-end space-x-2 pt-2">
               <button
                 onClick={() => setActionModalOpen(false)}
-                className="px-3 py-1.5 bg-slate-800 text-slate-300 rounded text-xs"
+                className="px-3 py-1.5 bg-slate-100 text-slate-700 rounded text-xs"
               >
                 Cancel
               </button>
               <button
                 onClick={handleExecuteAction}
                 disabled={!reason.trim() || submitting}
-                className="px-4 py-1.5 bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white rounded text-xs font-semibold"
+                className="px-4 py-1.5 bg-[#C81E3D] hover:bg-[#a81832] disabled:opacity-50 text-white rounded text-xs font-semibold"
               >
                 Confirm {actionType.toUpperCase()}
               </button>

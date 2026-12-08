@@ -1,4 +1,4 @@
-# Applicant-Only Online Matrimonial Port
+# Applicant-Only Online Matrimonial Portal
 
 ## Product Requirements Document (PRD) and Functional Specification
 

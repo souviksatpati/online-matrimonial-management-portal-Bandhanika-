@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { discoveryService, MatchResult, SearchCard } from '../../services/discoveryService.js';
 import { ProfileCard } from '../../components/discovery/ProfileCard.js';
+import { ErrorRetryBanner } from '../../components/ui/ErrorRetryBanner.js';
 import { Sparkles, Info, RefreshCw } from 'lucide-react';
 
 type TabKey = 'recommended' | 'mutual' | 'verified' | 'recently_joined' | 'recently_active';
@@ -122,17 +123,7 @@ export const MatchesPage: React.FC = () => {
           ))}
         </div>
       ) : error ? (
-        <div className="p-6 rounded-2xl bg-rose-50 border border-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="text-sm text-rose-800 font-medium">{error}</div>
-          <button
-            type="button"
-            onClick={loadData}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#C81E3D] text-white text-xs font-bold hover:bg-[#A61731] self-start sm:self-auto"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            Retry
-          </button>
-        </div>
+        <ErrorRetryBanner message={error} onRetry={loadData} retrying={loading} />
       ) : count === 0 ? (
         <div className="p-12 text-center bg-white rounded-2xl border border-slate-200 space-y-2">
           <p className="text-base font-bold text-slate-800">No matching profiles found in this view yet</p>

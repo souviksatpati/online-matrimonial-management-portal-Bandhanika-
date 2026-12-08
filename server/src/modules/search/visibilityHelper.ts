@@ -32,9 +32,7 @@ export async function getExcludedUserIds(viewerId: string): Promise<Set<string>>
     },
   });
 
-  // 3. Demo isolation:
-  // - Demo accounts see ONLY other demo accounts (never real members' data).
-  // - Real accounts see demo profiles ONLY if SHOW_DEMO_PROFILES_TO_REAL_USERS=true.
+  // Demo isolation: demo users see ONLY demo users; real users see demo users ONLY if SHOW_DEMO_PROFILES_TO_REAL_USERS=true
   if (viewerProfile?.isDemo) {
     const realUsers = await prisma.user.findMany({
       where: { isDemo: false },

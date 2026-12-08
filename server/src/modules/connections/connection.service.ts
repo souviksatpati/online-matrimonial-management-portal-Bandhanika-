@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { prisma } from '../../services/prisma.js';
 import { AppError, ForbiddenError } from '../../utils/errors.js';
 import { inAppNotificationService } from '../notifications/inAppNotification.service.js';
-import { toSearchCard } from '../search/search.service.js';
+import { toSearchCard, enrichSearchCards, SearchCardDto } from '../search/search.service.js';
 
 export const RequestContactShareSchema = z.object({
   fieldType: z.enum(['phone', 'email']),
@@ -36,15 +36,19 @@ export class ConnectionService {
       c.userA === userId ? c.userB : c.userA
     );
 
-    const [profiles, users] = await Promise.all([
+    const [profiles, users, enrichedCards] = await Promise.all([
       prisma.searchProfile.findMany({ where: { userId: { in: otherIds } } }),
       prisma.user.findMany({
         where: { id: { in: otherIds } },
         select: { id: true, email: true, mobile: true },
       }),
+      prisma.searchProfile
+        .findMany({ where: { userId: { in: otherIds } } })
+        .then((rows: Array<Parameters<typeof toSearchCard>[0]>) => enrichSearchCards(rows, userId)),
     ]);
 
     const profileMap = new Map(profiles.map((p: { userId: string }) => [p.userId, p]));
+    const enrichedMap = new Map(enrichedCards.map((c: SearchCardDto) => [c.userId, c]));
     const userMap = new Map(users.map((u: { id: string; email: string; mobile: string }) => [u.id, u]));
 
     const now = new Date();
@@ -92,9 +96,9 @@ export class ConnectionService {
         status: conn.status,
         firstMessageRule: conn.firstMessageRule,
         createdAt: conn.createdAt.toISOString(),
-        profile: prof
-          ? toSearchCard({ ...(prof as Parameters<typeof toSearchCard>[0]), isConnected: true }, userId)
-          : null,
+        profile:
+          enrichedMap.get(otherId) ??
+          (prof ? toSearchCard(prof as Parameters<typeof toSearchCard>[0], userId, { isConnected: true }) : null),
         sharedContact: {
           phone: approvedPhone && otherUser ? otherUser.mobile : null,
           email: approvedEmail && otherUser ? otherUser.email : null,

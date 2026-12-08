@@ -1,66 +1,75 @@
 import dotenv from 'dotenv';
 dotenv.config();
 
-import { prisma } from '../services/prisma.js';
-import { config } from '../config/index.js';
+import { PrismaClient } from '@prisma/client';
 
-async function checkProfile(emailArg?: string) {
-  if (process.env.NODE_ENV === 'production' || config.NODE_ENV === 'production') {
-    throw new Error('CRITICAL: db:check-profile is strictly forbidden in production.');
-  }
+if (process.env.NODE_ENV === 'production') {
+  console.error('REFUSED: db:check-profile is a development-only command.');
+  process.exit(1);
+}
 
-  const email = emailArg?.trim().toLowerCase();
-  if (!email) {
-    console.error('Usage: npm run db:check-profile -- <email>');
-    process.exit(1);
-  }
+const emailArg = process.argv[2]?.trim().toLowerCase();
+if (!emailArg) {
+  console.error('Usage: npm run db:check-profile -- <email>');
+  process.exit(1);
+}
 
+const prisma = new PrismaClient();
+
+async function main() {
   await prisma.$connect();
-
-  const user = await prisma.user.findUnique({
-    where: { email },
-    include: {
-      profile: true,
-      personalDetail: true,
-      educationDetails: true,
-      careerDetails: true,
-      familyDetail: true,
-      address: true,
-      partnerPreference: { include: { values: true } },
-      privacySetting: true,
-      photos: true,
-      searchProfile: true,
-    },
-  });
+  const user = await prisma.user.findUnique({ where: { email: emailArg } });
 
   if (!user) {
-    console.log(`No user found for email: ${email}`);
+    console.log(`No user found with email: ${emailArg}`);
     return;
   }
 
-  console.log(`\nProfile check for ${user.email} (${user.matrimonyId}, status=${user.profile?.status || 'NONE'}):`);
+  const [
+    profile,
+    personalDetail,
+    educationCount,
+    careerCount,
+    familyDetail,
+    address,
+    partnerPreference,
+    privacySetting,
+    photoCount,
+    searchProfile,
+  ] = await Promise.all([
+    prisma.profile.findUnique({ where: { userId: user.id } }),
+    prisma.personalDetail.findUnique({ where: { userId: user.id } }),
+    prisma.educationDetail.count({ where: { userId: user.id } }),
+    prisma.careerDetail.count({ where: { userId: user.id } }),
+    prisma.familyDetail.findUnique({ where: { userId: user.id } }),
+    prisma.userAddress.findUnique({ where: { userId: user.id } }),
+    prisma.partnerPreference.findUnique({ where: { userId: user.id } }),
+    prisma.privacySetting.findUnique({ where: { userId: user.id } }),
+    prisma.profilePhoto.count({ where: { userId: user.id } }),
+    prisma.searchProfile.findUnique({ where: { userId: user.id } }),
+  ]);
+
+  console.log(`\nProfile Database Check for ${user.email} (${user.matrimonyId}):`);
   console.table([
-    { table: 'users', exists: true, count: 1, summary: `gender=${user.gender || '-'}, dob=${user.dateOfBirth ? user.dateOfBirth.toISOString().split('T')[0] : '-'}` },
-    { table: 'profiles', exists: Boolean(user.profile), count: user.profile ? 1 : 0, summary: `status=${user.profile?.status || '-'}, completeness=${user.profile?.completenessPercent ?? 0}%` },
-    { table: 'personal_details', exists: Boolean(user.personalDetail), count: user.personalDetail ? 1 : 0, summary: `religion=${user.personalDetail?.religion || '-'}` },
-    { table: 'education_details', exists: user.educationDetails.length > 0, count: user.educationDetails.length, summary: user.educationDetails[0]?.highestEducation || '-' },
-    { table: 'career_details', exists: user.careerDetails.length > 0, count: user.careerDetails.length, summary: user.careerDetails[0]?.occupation || '-' },
-    { table: 'family_details', exists: Boolean(user.familyDetail), count: user.familyDetail ? 1 : 0, summary: user.familyDetail?.familyType || '-' },
-    { table: 'addresses', exists: Boolean(user.address), count: user.address ? 1 : 0, summary: `${user.address?.city || '-'}, ${user.address?.state || '-'}` },
-    { table: 'partner_preferences', exists: Boolean(user.partnerPreference), count: user.partnerPreference ? 1 : 0, summary: `values=${user.partnerPreference?.values?.length ?? 0}` },
-    { table: 'privacy_settings', exists: Boolean(user.privacySetting), count: user.privacySetting ? 1 : 0, summary: user.privacySetting?.profileVisibility || '-' },
-    { table: 'profile_photos', exists: user.photos.length > 0, count: user.photos.length, summary: `main=${user.photos.filter((p: { isMain: boolean }) => p.isMain).length}` },
-    { table: 'search_profiles', exists: Boolean(user.searchProfile), count: user.searchProfile ? 1 : 0, summary: `status=${user.searchProfile?.status || '-'}` },
+    { table: 'users', exists: true, details: `status=${user.accountStatus}, gender=${user.gender ?? 'unset'}` },
+    { table: 'profiles', exists: Boolean(profile), details: profile ? `status=${profile.status}, completeness=${profile.completenessPercent}%` : 'missing' },
+    { table: 'personal_details', exists: Boolean(personalDetail), details: personalDetail ? `religion=${personalDetail.religion ?? 'unset'}` : 'missing' },
+    { table: 'education_details', exists: educationCount > 0, details: `${educationCount} row(s)` },
+    { table: 'career_details', exists: careerCount > 0, details: `${careerCount} row(s)` },
+    { table: 'family_details', exists: Boolean(familyDetail), details: familyDetail ? `type=${familyDetail.familyType ?? 'unset'}` : 'missing' },
+    { table: 'user_addresses', exists: Boolean(address), details: address ? `${address.city ?? ''}, ${address.state ?? ''}` : 'missing' },
+    { table: 'partner_preferences', exists: Boolean(partnerPreference), details: partnerPreference ? `age=${partnerPreference.ageMin ?? '?'}-${partnerPreference.ageMax ?? '?'}` : 'missing' },
+    { table: 'privacy_settings', exists: Boolean(privacySetting), details: privacySetting ? `visibility=${privacySetting.profileVisibility}` : 'missing' },
+    { table: 'profile_photos', exists: photoCount > 0, details: `${photoCount} photo(s)` },
+    { table: 'search_profiles', exists: Boolean(searchProfile), details: searchProfile ? `status=${searchProfile.status}` : 'missing' },
   ]);
 }
 
-checkProfile(process.argv[2])
-  .then(async () => {
-    await prisma.$disconnect();
-    process.exit(0);
-  })
-  .catch(async (err) => {
+main()
+  .catch((err) => {
     console.error('db:check-profile failed:', err);
-    await prisma.$disconnect();
     process.exit(1);
+  })
+  .finally(async () => {
+    await prisma.$disconnect();
   });

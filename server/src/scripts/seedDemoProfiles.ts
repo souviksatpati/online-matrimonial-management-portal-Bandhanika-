@@ -600,16 +600,18 @@ async function processAndSaveDemoPhoto(userId: string, person: DemoSeedPerson): 
     usedFile = 'fallback-avatar';
   }
 
-  // Process through normal upload pipeline: validate, strip EXIF/GPS, WebP + thumbnail + dHash
+  // Process through normal upload pipeline: validate, strip EXIF/GPS, 3 WebP sizes + blur placeholder + dHash
   const processed = await processUploadedImage(inputBuffer);
 
   const storageKey = `photos/${userId}/demo_main.webp`;
   const cardKey = `photos/${userId}/demo_main_card.webp`;
   const thumbnailKey = `photos/${userId}/demo_main_thumb.webp`;
 
-  await storage.putObject(storageKey, processed.mainBuffer, 'image/webp');
-  await storage.putObject(cardKey, processed.cardBuffer, 'image/webp');
-  await storage.putObject(thumbnailKey, processed.thumbnailBuffer, 'image/webp');
+  await Promise.all([
+    storage.putObject(storageKey, processed.mainBuffer, 'image/webp'),
+    storage.putObject(cardKey, processed.cardBuffer, 'image/webp'),
+    storage.putObject(thumbnailKey, processed.thumbnailBuffer, 'image/webp'),
+  ]);
 
   const photo = await prisma.profilePhoto.create({
     data: {
@@ -649,35 +651,12 @@ export async function seedDemoProfiles() {
 
   await prisma.$connect();
 
-  const sharedDemoPassword = config.DEMO_SHARED_PASSWORD || process.env.DEMO_SHARED_PASSWORD;
-  if (!sharedDemoPassword) {
-    throw new Error('DEMO_SHARED_PASSWORD must be set in server/.env before running db:seed-demo.');
+  if (!config.DEMO_SHARED_PASSWORD) {
+    throw new Error('DEMO_SHARED_PASSWORD must be set in .env before running db:seed-demo.');
   }
 
-  const pwHash = await hashPassword(sharedDemoPassword);
+  const pwHash = await hashPassword(config.DEMO_SHARED_PASSWORD);
   const results: Array<{ name: string; age: number; city: string; job: string; photo: string }> = [];
-
-  // Seed a blank new demo user (for testing first-time onboarding)
-  await prisma.user.upsert({
-    where: { email: 'demo.new@example.com' },
-    create: {
-      matrimonyId: 'BNKDEM00',
-      fullName: 'Blank New User',
-      email: 'demo.new@example.com',
-      passwordHash: pwHash,
-      accountStatus: 'ACTIVE',
-      verificationLevel: 0,
-      emailVerified: true,
-      mobileVerified: false,
-      isDemo: true,
-      lastActiveAt: new Date(),
-    },
-    update: {
-      passwordHash: pwHash,
-      isDemo: true,
-      accountStatus: 'ACTIVE',
-    },
-  });
 
   for (const p of DEMO_PEOPLE) {
     const dob = new Date();
@@ -700,7 +679,7 @@ export async function seedDemoProfiles() {
           accountStatus: 'ACTIVE',
           verificationLevel: p.verificationLevel,
           emailVerified: true,
-          mobileVerified: true,
+          mobileVerified: false,
           lastActiveAt: new Date(),
         },
       });
@@ -871,6 +850,27 @@ export async function seedDemoProfiles() {
       photo: usedPhoto,
     });
   }
+
+  // Seed a "Blank New User" demo account for testing onboarding from scratch
+  await prisma.user.upsert({
+    where: { email: 'demo.new@bandhanika.example' },
+    create: {
+      matrimonyId: 'BNKDEM00',
+      fullName: 'Blank New User',
+      email: 'demo.new@bandhanika.example',
+      passwordHash: pwHash,
+      isDemo: true,
+      accountStatus: 'ACTIVE',
+      verificationLevel: 1,
+      emailVerified: true,
+      mobileVerified: false,
+      lastActiveAt: new Date(),
+    },
+    update: {
+      passwordHash: pwHash,
+      isDemo: true,
+    },
+  });
 
   return results;
 }

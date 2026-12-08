@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, Outlet } from 'react-router-dom';
 import { adminService, AdminUser } from '../../services/adminService.js';
 import { useSeoMeta } from '../../utils/useSeoMeta.js';
+import logoImg from '../../assets/brand/logo.png';
 
 export const AdminLayout: React.FC = () => {
   useSeoMeta({
@@ -37,8 +38,8 @@ export const AdminLayout: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-900 flex items-center justify-center text-slate-100">
-        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-rose-500"></div>
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center text-slate-900">
+        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-[#C81E3D]"></div>
       </div>
     );
   }
@@ -46,7 +47,6 @@ export const AdminLayout: React.FC = () => {
   const navItems = [
     { label: 'Dashboard', path: '/admin/dashboard', icon: '📊' },
     { label: 'Pending Profiles', path: '/admin/profiles', icon: '👤' },
-    { label: 'Photo Queue', path: '/admin/photos', icon: '🖼️' },
     { label: 'Reports Queue', path: '/admin/reports', icon: '🛡️' },
     { label: 'Users & Moderation', path: '/admin/users', icon: '👥' },
     { label: 'Support & Tickets', path: '/admin/support', icon: '🎫' },
@@ -54,18 +54,18 @@ export const AdminLayout: React.FC = () => {
     { label: 'Audit Trail', path: '/admin/audit-logs', icon: '📜' },
   ];
   if (admin?.role === 'profile_verification_admin' || admin?.role === 'super_admin') {
-    navItems.splice(3, 0, { label: 'Verification Queue', path: '/admin/verification', icon: '🪪' });
+    navItems.splice(2, 0, { label: 'Verification Queue', path: '/admin/verification', icon: '🪪' });
   }
   if (admin?.role === 'payment_admin' || admin?.role === 'super_admin') {
-    navItems.splice(6, 0, { label: 'Payments & Revenue', path: '/admin/payments', icon: '💳' });
+    navItems.splice(5, 0, { label: 'Payments & Revenue', path: '/admin/payments', icon: '💳' });
   }
 
   return (
-    <div className="min-h-screen-safe bg-slate-950 text-slate-100 flex flex-col lg:flex-row">
+    <div className="min-h-screen-safe bg-slate-50 text-slate-900 flex flex-col lg:flex-row">
       {/* Mobile/Tablet Sidebar Backdrop */}
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black/60 lg:hidden"
+          className="fixed inset-0 z-40 bg-black/40 lg:hidden"
           onClick={() => setSidebarOpen(false)}
           aria-hidden="true"
         />
@@ -73,26 +73,24 @@ export const AdminLayout: React.FC = () => {
 
       {/* Sidebar (Slide-in below 1024px, fixed column on lg+) */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-72 bg-slate-900 border-r border-slate-800 flex flex-col shrink-0 transform transition-transform duration-200 lg:static lg:w-64 lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        className={`fixed inset-y-0 left-0 z-50 w-72 bg-[#FFFDF9] border-r border-amber-100 flex flex-col shrink-0 transform transition-transform duration-200 lg:static lg:w-64 lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
       >
-        <div className="p-4 pt-safe border-b border-slate-800 flex items-center justify-between">
+        <div className="p-4 pt-safe border-b border-amber-100 flex items-center justify-between">
           <div>
             <div className="flex items-center space-x-2">
-              <span className="text-xl font-bold bg-gradient-to-r from-rose-400 to-amber-400 bg-clip-text text-transparent">
-                Bandhanika
-              </span>
-              <span className="text-xs bg-rose-950/80 text-rose-300 px-2 py-0.5 rounded border border-rose-800/60 font-semibold uppercase tracking-wider">
+              <img src={logoImg} alt="Bandhanika" className="h-7 w-auto object-contain" width={76} height={28} />
+              <span className="text-[10px] bg-rose-50 text-[#C81E3D] px-2 py-0.5 rounded border border-rose-200 font-semibold uppercase tracking-wider">
                 Admin
               </span>
             </div>
-            <p className="text-xs text-slate-400 mt-0.5">Trust & Safety Portal</p>
+            <p className="text-xs text-slate-500 mt-1">Trust &amp; Safety Portal</p>
           </div>
           <button
             type="button"
             onClick={() => setSidebarOpen(false)}
             aria-label="Close admin menu"
-            className="lg:hidden min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg text-slate-300 hover:bg-slate-800"
+            className="lg:hidden min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100"
           >
             ✕
           </button>
@@ -100,10 +98,10 @@ export const AdminLayout: React.FC = () => {
 
         {/* Admin profile snippet */}
         {admin && (
-          <div className="px-4 py-3 bg-slate-850/60 border-b border-slate-800/80">
-            <p className="text-sm font-medium text-slate-200 truncate">{admin.fullName}</p>
+          <div className="px-4 py-3 bg-amber-50/50 border-b border-amber-100">
+            <p className="text-sm font-semibold text-slate-900 truncate">{admin.fullName}</p>
             <div className="flex items-center space-x-2 mt-1">
-              <span className="text-xs bg-slate-800 text-amber-300 px-2 py-0.5 rounded font-mono">
+              <span className="text-[11px] bg-white border border-amber-200 text-amber-800 px-2 py-0.5 rounded font-mono">
                 {admin.role.replace(/_/g, ' ')}
               </span>
             </div>
@@ -119,8 +117,8 @@ export const AdminLayout: React.FC = () => {
                 key={item.path}
                 to={item.path}
                 className={`flex items-center space-x-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${isActive
-                  ? 'bg-rose-950/60 text-rose-300 border border-rose-800/50'
-                  : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
+                  ? 'bg-rose-50 text-[#C81E3D] border border-rose-200 font-semibold'
+                  : 'text-slate-700 hover:bg-rose-50/50 hover:text-slate-900'
                   }`}
               >
                 <span className="text-base">{item.icon}</span>
@@ -131,10 +129,10 @@ export const AdminLayout: React.FC = () => {
         </nav>
 
         {/* Logout */}
-        <div className="p-3 border-t border-slate-800">
+        <div className="p-3 border-t border-amber-100">
           <button
             onClick={handleLogout}
-            className="w-full flex items-center justify-center space-x-2 px-3 py-2 bg-slate-800 hover:bg-rose-900/60 text-slate-300 hover:text-rose-200 rounded-lg text-sm font-medium border border-slate-700 hover:border-rose-700 transition-colors"
+            className="w-full flex items-center justify-center space-x-2 px-3 py-2 bg-white hover:bg-rose-50 text-slate-700 hover:text-[#C81E3D] rounded-lg text-sm font-medium border border-slate-200 hover:border-rose-200 transition-colors"
           >
             <span>🚪</span>
             <span>Sign Out Admin</span>
@@ -143,22 +141,22 @@ export const AdminLayout: React.FC = () => {
       </aside>
 
       {/* Main Content Area */}
-      <main className="flex-1 flex flex-col overflow-y-auto bg-slate-950 min-h-screen-safe min-w-0">
-        <header className="min-h-[56px] pt-safe border-b border-slate-800 px-4 sm:px-6 flex items-center justify-between gap-3 bg-slate-900/60 shrink-0 sticky top-0 z-30">
+      <main className="flex-1 flex flex-col overflow-y-auto bg-slate-50 min-h-screen-safe min-w-0">
+        <header className="min-h-[56px] pt-safe border-b border-amber-100 px-4 sm:px-6 flex items-center justify-between gap-3 bg-[#FFFDF9] shrink-0 sticky top-0 z-30">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
               aria-label="Open admin menu"
-              className="lg:hidden min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg bg-slate-800 text-slate-200 hover:bg-slate-700 shrink-0"
+              className="lg:hidden min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 shrink-0"
             >
               ☰
             </button>
-            <h1 className="text-sm sm:text-base font-semibold text-slate-200 truncate">
+            <h1 className="text-sm sm:text-base font-bold text-slate-900 truncate">
               {navItems.find((i) => i.path === location.pathname)?.label || 'Admin Control Panel'}
             </h1>
           </div>
-          <div className="flex items-center space-x-2 text-xs text-slate-400 shrink-0">
+          <div className="flex items-center space-x-2 text-xs text-slate-600 shrink-0">
             <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
             <span className="hidden sm:inline">System Operational</span>
           </div>
