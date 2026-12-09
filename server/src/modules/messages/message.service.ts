@@ -87,7 +87,7 @@ export class MessageService {
           fullName: true,
           matrimonyId: true,
           lastLoginAt: true,
-          privacySetting: { select: { showLastActive: true } },
+          privacySetting: { select: { showLastSeen: true } },
         },
       }),
       prisma.conversation.findMany({
@@ -123,8 +123,8 @@ export class MessageService {
     >(profiles.map((p: { userId: string; fullName: string; matrimonyId: string; mainPhotoId: string | null; age: number; city: string | null }) => [p.userId, p]));
     const userMap = new Map<
       string,
-      { id: string; fullName: string; matrimonyId: string; lastLoginAt: Date | null; privacySetting: { showLastActive: boolean } | null }
-    >(users.map((u: { id: string; fullName: string; matrimonyId: string; lastLoginAt: Date | null; privacySetting: { showLastActive: boolean } | null }) => [u.id, u]));
+      { id: string; fullName: string; matrimonyId: string; lastLoginAt: Date | null; privacySetting: { showLastSeen: boolean } | null }
+    >(users.map((u: { id: string; fullName: string; matrimonyId: string; lastLoginAt: Date | null; privacySetting: { showLastSeen: boolean } | null }) => [u.id, u]));
     const convMap = new Map<
       string,
       {
@@ -156,7 +156,7 @@ export class MessageService {
       const usr = userMap.get(otherId);
       const cv = convMap.get(c.id);
       const lastMsg = cv?.messages[0] ?? null;
-      const showLastActive = usr?.privacySetting?.showLastActive !== false;
+      const showLastActive = usr?.privacySetting?.showLastSeen !== false;
 
       return {
         connectionId: c.id,
