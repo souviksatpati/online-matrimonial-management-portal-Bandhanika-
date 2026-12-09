@@ -4,6 +4,7 @@ import { interactionService, InterestItem, InterestLimits } from '../../services
 import { discoveryService } from '../../services/discoveryService.js';
 import { ProfileAvatar } from '../../components/ui/ProfileAvatar.js';
 import { ErrorRetryBanner } from '../../components/ui/ErrorRetryBanner.js';
+import { HeartLoader } from '../../components/ui/HeartLoader.js';
 import { HeartHandshake, Check, X, RotateCcw, Clock, Send } from 'lucide-react';
 
 export const InterestsPage: React.FC = () => {
@@ -193,11 +194,7 @@ export const InterestsPage: React.FC = () => {
       </div>
 
       {loading ? (
-        <div className="space-y-3">
-          {[1, 2, 3].map((n) => (
-            <div key={n} className="h-24 rounded-2xl bg-slate-200/70 animate-pulse" />
-          ))}
-        </div>
+        <HeartLoader variant="section" label="Loading interests..." />
       ) : error ? (
         <ErrorRetryBanner message={error} onRetry={load} retrying={loading} />
       ) : items.length === 0 ? (

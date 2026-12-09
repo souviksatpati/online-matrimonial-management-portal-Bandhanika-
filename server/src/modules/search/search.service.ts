@@ -85,10 +85,7 @@ export function formatDisplayName(
 }
 
 export function getVerificationBadgeLabel(level: number): string {
-  if (level >= 4) return 'Work email verified';
-  if (level === 3) return 'ID verified';
-  if (level === 2) return 'Photo verified';
-  if (level === 1) return 'Email verified';
+  if (level >= 1) return 'Email verified';
   return 'Registered';
 }
 

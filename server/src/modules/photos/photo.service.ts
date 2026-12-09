@@ -9,6 +9,7 @@ import { storageService } from './localPrivateStorage.js';
 import { photoScanner } from './photoScanner.js';
 import { processUploadedImage, hammingDistance, blurImageBuffer } from './imageProcessor.js';
 import { signPhotoUrl, verifyPhotoSignature } from './signedUrl.js';
+import { syncSearchProfile } from '../search/searchSync.service.js';
 
 const MAX_PHOTOS_PER_USER = 6;
 const DUPLICATE_HAMMING_THRESHOLD = 5;
@@ -176,6 +177,7 @@ export class PhotoService {
       return { ...photo, photoHash: hash };
     });
 
+    await syncSearchProfile(userId);
     return this.formatPhotoForOwner(created);
   }
 
@@ -220,6 +222,7 @@ export class PhotoService {
       });
     });
 
+    await syncSearchProfile(userId);
     return this.formatPhotoForOwner(updated);
   }
 
@@ -246,6 +249,7 @@ export class PhotoService {
       }
     });
 
+    await syncSearchProfile(userId);
     return this.getMyPhotos(userId);
   }
 
@@ -279,6 +283,7 @@ export class PhotoService {
     }
     await storageService.deleteObject(existing.thumbnailKey);
 
+    await syncSearchProfile(userId);
     return { deleted: true, id: photoId };
   }
 
@@ -385,9 +390,19 @@ export class PhotoService {
         if (!raw) throw err;
 
         const processed = await processUploadedImage(raw);
-        await storageService.putObject(photo.storageKey, processed.mainBuffer, 'image/webp');
-        await storageService.putObject(photo.thumbnailKey, processed.thumbnailBuffer, 'image/webp');
-        buffer = thumb === '1' ? processed.thumbnailBuffer : processed.mainBuffer;
+        await Promise.all([
+          storageService.putObject(photo.storageKey, processed.mainBuffer, 'image/webp'),
+          ...(photo.cardKey
+            ? [storageService.putObject(photo.cardKey, processed.cardBuffer, 'image/webp')]
+            : []),
+          storageService.putObject(photo.thumbnailKey, processed.thumbnailBuffer, 'image/webp'),
+        ]);
+        buffer =
+          resolvedSize === 'thumb'
+            ? processed.thumbnailBuffer
+            : resolvedSize === 'card'
+              ? processed.cardBuffer
+              : processed.mainBuffer;
       } else {
         throw err;
       }

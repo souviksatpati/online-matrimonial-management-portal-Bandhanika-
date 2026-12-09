@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { prisma } from '../../services/prisma.js';
 import { ForbiddenError } from '../../utils/errors.js';
+import { signPhotoUrl } from '../photos/signedUrl.js';
 
 export type NotificationEventType =
   | 'interest_received'
@@ -81,7 +82,7 @@ export class InAppNotificationService {
   }
 
   async listNotifications(userId: string) {
-    const [items, unreadCount] = await Promise.all([
+    const [items, unreadCount, connections, interests] = await Promise.all([
       prisma.notification.findMany({
         where: { userId },
         orderBy: { createdAt: 'desc' },
@@ -90,8 +91,98 @@ export class InAppNotificationService {
       prisma.notification.count({
         where: { userId, isRead: false },
       }),
+      prisma.connection.findMany({
+        where: { OR: [{ userA: userId }, { userB: userId }] },
+        select: { id: true, userA: true, userB: true },
+        take: 40,
+      }),
+      prisma.interestRequest.findMany({
+        where: { OR: [{ senderId: userId }, { recipientId: userId }] },
+        select: { senderId: true, recipientId: true },
+        orderBy: { updatedAt: 'desc' },
+        take: 40,
+      }),
     ]);
-    return { items, unreadCount };
+
+    const otherIds = Array.from(
+      new Set<string>([
+        ...connections.map((c: { userA: string; userB: string }) => (c.userA === userId ? c.userB : c.userA)),
+        ...interests.map((i: { senderId: string; recipientId: string }) =>
+          i.senderId === userId ? i.recipientId : i.senderId
+        ),
+      ])
+    );
+
+    const connToOther = new Map<string, string>(
+      connections.map((c: { id: string; userA: string; userB: string }) => [
+        c.id,
+        c.userA === userId ? c.userB : c.userA,
+      ])
+    );
+
+    const profiles =
+      otherIds.length > 0
+        ? await prisma.searchProfile.findMany({
+            where: { userId: { in: otherIds } },
+            select: { userId: true, fullName: true, mainPhotoId: true },
+          })
+        : [];
+
+    const photoIds = profiles.map((p: { mainPhotoId: string | null }) => p.mainPhotoId).filter((id: string | null): id is string => Boolean(id));
+    const photos =
+      photoIds.length > 0
+        ? await prisma.profilePhoto.findMany({
+            where: { id: { in: photoIds } },
+            select: { id: true, blurDataUrl: true },
+          })
+        : [];
+    const blurMap = new Map<string, string | null>(photos.map((p: { id: string; blurDataUrl: string | null }) => [p.id, p.blurDataUrl]));
+    const profMap = new Map<string, { userId: string; fullName: string; mainPhotoId: string | null }>(
+      profiles.map((p: { userId: string; fullName: string; mainPhotoId: string | null }) => [p.userId, p])
+    );
+
+    const enrichedItems = items.map((n: {
+      id: string;
+      eventType: string;
+      title: string;
+      body: string;
+      linkUrl: string | null;
+      isRead: boolean;
+      createdAt: Date;
+    }) => {
+      let actorId: string | undefined;
+      if (n.linkUrl) {
+        const connMatch = n.linkUrl.match(/connectionId=([a-zA-Z0-9-]+)/);
+        if (connMatch && connToOther.has(connMatch[1]!)) {
+          actorId = connToOther.get(connMatch[1]!);
+        }
+        const profMatch = n.linkUrl.match(/\/profile\/([a-zA-Z0-9-]+)/);
+        if (!actorId && profMatch) {
+          actorId = profMatch[1];
+        }
+      }
+      if (!actorId) {
+        const bodyLower = n.body.toLowerCase();
+        const found = profiles.find((p: { fullName: string }) => {
+          const first = p.fullName.trim().split(/\s+/)[0]?.toLowerCase() || '';
+          return (
+            bodyLower.includes(p.fullName.toLowerCase()) ||
+            (first.length >= 3 && bodyLower.includes(first))
+          );
+        });
+        actorId = found?.userId;
+      }
+
+      const actorProf = actorId ? profMap.get(actorId) : undefined;
+      return {
+        ...n,
+        actorName: actorProf?.fullName ?? null,
+        actorPhotoUrl: actorProf?.mainPhotoId ? signPhotoUrl(actorProf.mainPhotoId, userId, 'card') : null,
+        actorBlurUrl: actorProf?.mainPhotoId ? (blurMap.get(actorProf.mainPhotoId) ?? null) : null,
+      };
+    });
+
+    return { items: enrichedItems, unreadCount };
   }
 
   async markRead(userId: string, id: string) {

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { prisma } from '../../services/prisma.js';
 import { AppError, ForbiddenError, NotFoundError } from '../../utils/errors.js';
 import { inAppNotificationService } from '../notifications/inAppNotification.service.js';
+import { signPhotoUrl } from '../photos/signedUrl.js';
 
 export const SendMessageSchema = z.object({
   body: z.string().trim().min(1, 'Message cannot be empty').max(2000, 'Message must be 2000 characters or fewer'),
@@ -56,25 +57,166 @@ export class MessageService {
     return conv;
   }
 
-  async getMessages(userId: string, connectionId: string, afterSeq?: number) {
+  async listConversations(userId: string) {
+    const connections = await prisma.connection.findMany({
+      where: {
+        status: 'ACTIVE',
+        OR: [{ userA: userId }, { userB: userId }],
+      },
+      orderBy: { updatedAt: 'desc' },
+    });
+
+    if (connections.length === 0) {
+      return [];
+    }
+
+    const otherIds = connections.map((c: { userA: string; userB: string }) =>
+      c.userA === userId ? c.userB : c.userA
+    );
+    const connIds = connections.map((c: { id: string }) => c.id);
+
+    const [profiles, users, conversations] = await Promise.all([
+      prisma.searchProfile.findMany({
+        where: { userId: { in: otherIds } },
+        select: { userId: true, fullName: true, matrimonyId: true, mainPhotoId: true, age: true, city: true },
+      }),
+      prisma.user.findMany({
+        where: { id: { in: otherIds } },
+        select: {
+          id: true,
+          fullName: true,
+          matrimonyId: true,
+          lastLoginAt: true,
+          privacySetting: { select: { showLastActive: true } },
+        },
+      }),
+      prisma.conversation.findMany({
+        where: { connectionId: { in: connIds } },
+        include: {
+          members: { where: { userId }, select: { lastReadSeq: true } },
+          messages: {
+            where: { deletedAt: null },
+            orderBy: { seqNo: 'desc' },
+            take: 1,
+            select: { id: true, body: true, senderId: true, seqNo: true, createdAt: true },
+          },
+        },
+      }),
+    ]);
+
+    const photoIds = profiles
+      .map((p: { mainPhotoId: string | null }) => p.mainPhotoId)
+      .filter((id: string | null): id is string => Boolean(id));
+    const photos =
+      photoIds.length > 0
+        ? await prisma.profilePhoto.findMany({
+            where: { id: { in: photoIds } },
+            select: { id: true, blurDataUrl: true },
+          })
+        : [];
+    const blurMap = new Map<string, string | null>(
+      photos.map((p: { id: string; blurDataUrl: string | null }) => [p.id, p.blurDataUrl])
+    );
+    const profMap = new Map<
+      string,
+      { userId: string; fullName: string; matrimonyId: string; mainPhotoId: string | null; age: number; city: string | null }
+    >(profiles.map((p: { userId: string; fullName: string; matrimonyId: string; mainPhotoId: string | null; age: number; city: string | null }) => [p.userId, p]));
+    const userMap = new Map<
+      string,
+      { id: string; fullName: string; matrimonyId: string; lastLoginAt: Date | null; privacySetting: { showLastActive: boolean } | null }
+    >(users.map((u: { id: string; fullName: string; matrimonyId: string; lastLoginAt: Date | null; privacySetting: { showLastActive: boolean } | null }) => [u.id, u]));
+    const convMap = new Map<
+      string,
+      {
+        id: string;
+        members: Array<{ lastReadSeq: number | null }>;
+        messages: Array<{ id: string; body: string | null; senderId: string; seqNo: number; createdAt: Date }>;
+      }
+    >(conversations.map((cv: { connectionId: string; id: string; members: Array<{ lastReadSeq: number | null }>; messages: Array<{ id: string; body: string | null; senderId: string; seqNo: number; createdAt: Date }> }) => [cv.connectionId, cv]));
+
+    const unreadCounts = await Promise.all(
+      connections.map(async (c: { id: string }) => {
+        const cv = convMap.get(c.id);
+        if (!cv) return 0;
+        const lastReadSeq = cv.members[0]?.lastReadSeq ?? 0;
+        return prisma.message.count({
+          where: {
+            conversationId: cv.id,
+            senderId: { not: userId },
+            seqNo: { gt: lastReadSeq },
+            deletedAt: null,
+          },
+        });
+      })
+    );
+
+    const items = connections.map((c: { id: string; userA: string; userB: string; createdAt: Date }, idx: number) => {
+      const otherId = c.userA === userId ? c.userB : c.userA;
+      const prof = profMap.get(otherId);
+      const usr = userMap.get(otherId);
+      const cv = convMap.get(c.id);
+      const lastMsg = cv?.messages[0] ?? null;
+      const showLastActive = usr?.privacySetting?.showLastActive !== false;
+
+      return {
+        connectionId: c.id,
+        conversationId: cv?.id ?? null,
+        otherUser: {
+          userId: otherId,
+          fullName: prof?.fullName || usr?.fullName || 'Connection',
+          matrimonyId: prof?.matrimonyId || usr?.matrimonyId || '',
+          age: prof?.age ?? null,
+          city: prof?.city ?? null,
+          mainPhotoUrl: prof?.mainPhotoId ? signPhotoUrl(prof.mainPhotoId, userId, 'card') : null,
+          mainPhotoBlurUrl: prof?.mainPhotoId ? (blurMap.get(prof.mainPhotoId) ?? null) : null,
+          lastActiveAt: showLastActive && usr?.lastLoginAt ? usr.lastLoginAt.toISOString() : null,
+        },
+        lastMessage: lastMsg
+          ? {
+              id: lastMsg.id,
+              body: lastMsg.body || '',
+              senderId: lastMsg.senderId,
+              createdAt: lastMsg.createdAt.toISOString(),
+            }
+          : null,
+        unreadCount: unreadCounts[idx] || 0,
+        sortTime: (lastMsg?.createdAt ?? c.createdAt).getTime(),
+      };
+    });
+
+    items.sort((a: { sortTime: number }, b: { sortTime: number }) => b.sortTime - a.sortTime);
+    return items.map(({ sortTime: _st, ...rest }: { sortTime: number; [key: string]: unknown }) => rest);
+  }
+
+  async getMessages(userId: string, connectionId: string, afterSeq?: number, beforeSeq?: number) {
     const { conn } = await this.getAuthorizedConnection(userId, connectionId);
     const conv = await this.ensureConversation(connectionId, conn.userA, conn.userB);
 
-    const messages = await prisma.message.findMany({
+    const limit = 50;
+    const isBefore = beforeSeq !== undefined && !Number.isNaN(beforeSeq);
+    const isAfter = afterSeq !== undefined && !Number.isNaN(afterSeq);
+
+    const rawMessages = await prisma.message.findMany({
       where: {
         conversationId: conv.id,
         deletedAt: null,
-        ...(afterSeq !== undefined && !Number.isNaN(afterSeq) ? { seqNo: { gt: afterSeq } } : {}),
+        ...(isAfter ? { seqNo: { gt: afterSeq } } : {}),
+        ...(isBefore ? { seqNo: { lt: beforeSeq } } : {}),
       },
-      orderBy: { seqNo: 'asc' },
-      take: 100,
+      orderBy: { seqNo: isAfter ? 'asc' : 'desc' },
+      take: limit + 1,
       include: {
         readReceipts: { select: { userId: true, readAt: true } },
       },
     });
 
+    const hasMore = rawMessages.length > limit;
+    const sliced = hasMore ? rawMessages.slice(0, limit) : rawMessages;
+    const messages = isAfter ? sliced : [...sliced].reverse();
+
     return {
       conversationId: conv.id,
+      hasMore,
       messages: messages.map((m: {
         id: string;
         senderId: string;
@@ -129,12 +271,17 @@ export class MessageService {
       return msg;
     });
 
+    const sender = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { fullName: true },
+    });
+
     await inAppNotificationService.notify(
       otherId,
       'new_message',
       'New message received',
-      'You have a new message from a connection.',
-      '/connections'
+      `${sender?.fullName || 'Your connection'} sent you a new message.`,
+      `/messages?connectionId=${connectionId}`
     );
 
     const dto = {

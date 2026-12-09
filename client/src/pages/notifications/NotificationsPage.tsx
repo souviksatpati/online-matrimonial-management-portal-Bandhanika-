@@ -1,6 +1,8 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { interactionService, InAppNotification } from '../../services/interactionService.js';
+import { ProfileAvatar } from '../../components/ui/ProfileAvatar.js';
+import { HeartLoader } from '../../components/ui/HeartLoader.js';
 import { Bell, CheckCheck, Trash2 } from 'lucide-react';
 
 export const NotificationsPage: React.FC = () => {
@@ -66,11 +68,7 @@ export const NotificationsPage: React.FC = () => {
       </div>
 
       {loading ? (
-        <div className="space-y-3">
-          {[1, 2, 3].map((n) => (
-            <div key={n} className="h-20 rounded-2xl bg-slate-200/70 animate-pulse" />
-          ))}
-        </div>
+        <HeartLoader variant="section" label="Loading notifications..." />
       ) : items.length === 0 ? (
         <div className="p-10 text-center bg-white rounded-2xl border border-slate-200 text-sm text-slate-500">
           No notifications yet.
@@ -84,10 +82,19 @@ export const NotificationsPage: React.FC = () => {
                 n.isRead ? 'bg-white border-slate-200' : 'bg-rose-50/60 border-rose-200'
               }`}
             >
-              <div className="space-y-1">
-                <p className="text-sm font-bold text-slate-900">{n.title}</p>
-                <p className="text-xs text-slate-600">{n.body}</p>
-                <div className="flex items-center gap-3 pt-1">
+              <div className="flex items-start gap-3 min-w-0">
+                {(n.actorPhotoUrl || n.actorName) && (
+                  <ProfileAvatar
+                    src={n.actorPhotoUrl}
+                    blurDataUrl={n.actorBlurUrl}
+                    alt={n.actorName || n.title}
+                    sizeClass="w-10 h-10 rounded-full shrink-0"
+                  />
+                )}
+                <div className="space-y-1 min-w-0">
+                  <p className="text-sm font-bold text-slate-900">{n.title}</p>
+                  <p className="text-xs text-slate-600">{n.body}</p>
+                  <div className="flex items-center gap-3 pt-1">
                   {n.linkUrl && (
                     <Link
                       to={n.linkUrl}
@@ -109,6 +116,7 @@ export const NotificationsPage: React.FC = () => {
                       Mark read
                     </button>
                   )}
+                </div>
                 </div>
               </div>
               <button

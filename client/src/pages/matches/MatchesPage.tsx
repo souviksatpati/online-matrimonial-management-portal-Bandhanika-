@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { discoveryService, MatchResult, SearchCard } from '../../services/discoveryService.js';
 import { ProfileCard } from '../../components/discovery/ProfileCard.js';
 import { ErrorRetryBanner } from '../../components/ui/ErrorRetryBanner.js';
+import { HeartLoader } from '../../components/ui/HeartLoader.js';
 import { Sparkles, Info, RefreshCw } from 'lucide-react';
 
 type TabKey = 'recommended' | 'mutual' | 'verified' | 'recently_joined' | 'recently_active';
@@ -117,11 +118,7 @@ export const MatchesPage: React.FC = () => {
       </div>
 
       {loading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {[1, 2, 3, 4, 5, 6].map((n) => (
-            <div key={n} className="h-80 rounded-2xl bg-slate-200/70 animate-pulse" />
-          ))}
-        </div>
+        <HeartLoader variant="page" label="Finding your matches..." />
       ) : error ? (
         <ErrorRetryBanner message={error} onRetry={loadData} retrying={loading} />
       ) : count === 0 ? (

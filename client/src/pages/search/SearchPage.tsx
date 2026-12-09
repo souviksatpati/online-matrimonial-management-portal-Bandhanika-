@@ -4,6 +4,7 @@ import { ProfileCard } from '../../components/discovery/ProfileCard.js';
 import { Search, SlidersHorizontal, RotateCcw, BookmarkPlus, Trash2, X } from 'lucide-react';
 import { Sheet } from '../../components/ui/Sheet.js';
 import { ErrorRetryBanner } from '../../components/ui/ErrorRetryBanner.js';
+import { HeartLoader } from '../../components/ui/HeartLoader.js';
 
 const DEFAULT_FILTERS: SearchFilters = {
   gender: 'any',
@@ -432,11 +433,7 @@ export const SearchPage: React.FC = () => {
           </div>
 
           {loading ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
-              {[1, 2, 3, 4, 5, 6].map((n) => (
-                <div key={n} className="h-80 rounded-2xl bg-slate-200/70 animate-pulse" />
-              ))}
-            </div>
+            <HeartLoader variant="section" label="Searching profiles..." />
           ) : error ? (
             <ErrorRetryBanner message={error} onRetry={() => runSearch(filters)} retrying={loading} />
           ) : items.length === 0 ? (

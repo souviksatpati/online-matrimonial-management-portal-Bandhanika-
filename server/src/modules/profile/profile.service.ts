@@ -113,6 +113,7 @@ export class ProfileService {
       dateOfBirth: user.dateOfBirth ? user.dateOfBirth.toISOString().split('T')[0] : '',
       email: user.email,
       mobile: user.mobile || '',
+      whatsappNumber: user.whatsappNumber || '',
       emailVerified: user.emailVerified,
       mobileVerified: user.mobileVerified,
       verificationLevel: user.verificationLevel,
@@ -320,6 +321,7 @@ export class ProfileService {
       data.gender !== undefined ||
       data.dateOfBirth !== undefined ||
       data.mobile !== undefined ||
+      data.whatsappNumber !== undefined ||
       data.fullName !== undefined
     ) {
       const userUpdate: Record<string, unknown> = {};
@@ -330,6 +332,9 @@ export class ProfileService {
       if (data.mobile !== undefined && data.mobile !== user.mobile) {
         userUpdate.mobile = data.mobile || null;
         userUpdate.mobileVerified = false;
+      }
+      if (data.whatsappNumber !== undefined) {
+        userUpdate.whatsappNumber = data.whatsappNumber || null;
       }
       if (Object.keys(userUpdate).length > 0) {
         tasks.push(prisma.user.update({ where: { id: userId }, data: userUpdate }));

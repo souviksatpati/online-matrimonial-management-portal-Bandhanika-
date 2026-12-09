@@ -21,7 +21,7 @@ import secMobileBannerWebp from '../../assets/sec-mobile-banner.webp';
 
 export const DashboardPage: React.FC = () => {
   const { user } = useAuth();
-  const { draft } = useProfileDraft();
+  const { draft, loading: profileLoading } = useProfileDraft();
   const [searchParams] = useSearchParams();
   const stepParam = searchParams.get('step');
   const wizardParam = searchParams.get('wizard') === 'true';
@@ -79,11 +79,13 @@ export const DashboardPage: React.FC = () => {
   const isPublishedState = ['published_preview', 'ACTIVE', 'PENDING_APPROVAL', 'APPROVED'].includes(
     draft.profileStatus
   );
-  const buttonLabel = isPublishedState
-    ? 'Change Your Details'
-    : draft.completenessPercent > 0
-      ? `Continue Your Details (${draft.completenessPercent}%)`
-      : 'Enter Your Details';
+  const buttonLabel = profileLoading
+    ? 'Loading profile...'
+    : isPublishedState
+      ? 'Change Your Details'
+      : draft.completenessPercent > 0
+        ? `Continue Your Details (${draft.completenessPercent}%)`
+        : 'Enter Your Details';
 
   const statusLabel =
     draft.profileStatus === 'ACTIVE'

@@ -8,6 +8,7 @@ import { PublicHeader } from './components/layout/PublicHeader.js';
 import { PublicFooter } from './components/layout/PublicFooter.js';
 import { BottomNav } from './components/layout/BottomNav.js';
 import { LanguageProvider } from './i18n/LanguageContext.js';
+import { HeartLoader } from './components/ui/HeartLoader.js';
 
 const lazyPage = <T extends React.ComponentType<any>>(
   loader: () => Promise<Record<string, T>>,
@@ -23,6 +24,7 @@ const PublicProfilePage = lazyPage(() => import('./pages/profile/PublicProfilePa
 const ShortlistPage = lazyPage(() => import('./pages/shortlist/ShortlistPage.js'), 'ShortlistPage');
 const InterestsPage = lazyPage(() => import('./pages/interests/InterestsPage.js'), 'InterestsPage');
 const ConnectionsPage = lazyPage(() => import('./pages/connections/ConnectionsPage.js'), 'ConnectionsPage');
+const MessagesPage = lazyPage(() => import('./pages/messages/MessagesPage.js'), 'MessagesPage');
 const NotificationsPage = lazyPage(() => import('./pages/notifications/NotificationsPage.js'), 'NotificationsPage');
 const AdminLayout = lazyPage(() => import('./pages/admin/AdminLayout.js'), 'AdminLayout');
 const AdminLoginPage = lazyPage(() => import('./pages/admin/AdminLoginPage.js'), 'AdminLoginPage');
@@ -32,7 +34,6 @@ const AdminReportsPage = lazyPage(() => import('./pages/admin/AdminReportsPage.j
 const AdminUsersPage = lazyPage(() => import('./pages/admin/AdminUsersPage.js'), 'AdminUsersPage');
 const AdminSupportPage = lazyPage(() => import('./pages/admin/AdminSupportPage.js'), 'AdminSupportPage');
 const AdminAuditLogsPage = lazyPage(() => import('./pages/admin/AdminAuditLogsPage.js'), 'AdminAuditLogsPage');
-const VerificationPage = lazyPage(() => import('./pages/verification/VerificationPage.js'), 'VerificationPage');
 const FamilyAccessPage = lazyPage(() => import('./pages/delegates/FamilyAccessPage.js'), 'FamilyAccessPage');
 const PrivacySettingsPage = lazyPage(() => import('./pages/settings/PrivacySettingsPage.js'), 'PrivacySettingsPage');
 const NotificationPreferencesPage = lazyPage(() => import('./pages/settings/NotificationPreferencesPage.js'), 'NotificationPreferencesPage');
@@ -54,6 +55,15 @@ const GrievancePage = lazyPage(() => import('./pages/public/GrievancePage.js'), 
 
 const AppLayout: React.FC = () => {
   const location = useLocation();
+  const [wakingUp, setWakingUp] = React.useState(false);
+
+  React.useEffect(() => {
+    const handler = (e: Event) => {
+      setWakingUp(Boolean((e as CustomEvent<boolean>).detail));
+    };
+    window.addEventListener('bandhanika:waking-up', handler);
+    return () => window.removeEventListener('bandhanika:waking-up', handler);
+  }, []);
   const isLanding = location.pathname === '/';
   const isDashboard = location.pathname === '/dashboard';
   const isAdmin = location.pathname.startsWith('/admin');
@@ -81,7 +91,8 @@ const AppLayout: React.FC = () => {
       )}
 
       <main className={`flex-1 min-w-0 ${isDashboard ? 'h-full overflow-hidden' : ''} ${!isLanding && !isAdmin && !isMarketingPage ? 'pb-20 md:pb-0' : ''}`}>
-        <Suspense fallback={<div className="p-8 text-center text-sm text-slate-500">Loading...</div>}>
+        {wakingUp && <HeartLoader variant="overlay" label="Waking up Bandhanika, one moment..." />}
+        <Suspense fallback={<HeartLoader variant="page" label="Loading Bandhanika..." />}>
           <Routes>
             <Route path="/" element={<LandingPage />} />
             <Route path="/register" element={<Navigate to="/login" replace />} />
@@ -161,6 +172,14 @@ const AppLayout: React.FC = () => {
               }
             />
             <Route
+              path="/messages"
+              element={
+                <ProtectedRoute>
+                  <MessagesPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/connections"
               element={
                 <ProtectedRoute>
@@ -176,14 +195,7 @@ const AppLayout: React.FC = () => {
                 </ProtectedRoute>
               }
             />
-            <Route
-              path="/verification"
-              element={
-                <ProtectedRoute>
-                  <VerificationPage />
-                </ProtectedRoute>
-              }
-            />
+            <Route path="/verification" element={<Navigate to="/account" replace />} />
             <Route
               path="/family-access"
               element={

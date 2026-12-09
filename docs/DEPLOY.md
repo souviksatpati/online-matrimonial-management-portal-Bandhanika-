@@ -78,4 +78,20 @@ Plain-language guide to hosting Bandhanika in production, including exact enviro
 2. Build & start commands on Render/Railway:
    - **Build:** `npm ci && npm --workspace=server run prisma:generate && npm --workspace=server run build`
    - **Start:** `node server/dist/server.js`
-3. Verify `GET https://bandhanika.vercel.app/api/health` returns `{"status":"ok","database":"ok"}`.
+3. Verify `GET https://bandhanika.vercel.app/api/health` returns `{"status":"ok","database":"connected"}`.
+
+## 4. Feature & Moderation Env Defaults (Part F)
+Because the CMS & Settings UI was removed, these defaults are controlled cleanly via environment variables:
+- `REQUIRE_MANUAL_PROFILE_APPROVAL=false` (profiles become `ACTIVE` immediately on "Save & Publish")
+- `AUTO_APPROVE_PHOTOS=true` (uploaded photos appear immediately; set `false` before public launch if manual review is desired)
+- `DEMO_LOGIN_ENABLED=true` (set `false` before real users join)
+- `SHOW_DEMO_PROFILES_TO_REAL_USERS=true`
+
+## 5. Keep Backend & Database Warm (Free 5-Minute Pinger, Part G)
+Render free tier sleeps after 15 minutes of inactivity. To prevent 30–50s cold starts without any secret:
+1. Go to [uptimerobot.com](https://uptimerobot.com) (or [cron-job.org](https://cron-job.org)) and create a free account.
+2. Click **Add New Monitor** -> **HTTP(s)**.
+3. **Friendly Name:** `Bandhanika Keep-Warm`
+4. **URL (or IP):** `https://bandhanika.vercel.app/api/health`
+5. **Monitoring Interval:** `5 minutes` -> Click **Create Monitor**.
+   (Each ping runs `SELECT 1` on Neon PostgreSQL, keeping both Render and Neon warm.)

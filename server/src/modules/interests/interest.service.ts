@@ -5,7 +5,7 @@ import { AppError, ConflictError, ForbiddenError, NotFoundError } from '../../ut
 import { validateContent } from '../profile/contentModeration.js';
 import { getExcludedUserIds } from '../search/visibilityHelper.js';
 import { inAppNotificationService } from '../notifications/inAppNotification.service.js';
-import { toSearchCard } from '../search/search.service.js';
+import { enrichSearchCards, SearchCardDto } from '../search/search.service.js';
 
 export const SendInterestSchema = z.object({
   recipientId: z.string().min(1, 'Recipient is required'),
@@ -466,7 +466,8 @@ export class InterestService {
     const profiles = await prisma.searchProfile.findMany({
       where: { userId: { in: otherIds } },
     });
-    const map = new Map(profiles.map((p: { userId: string }) => [p.userId, p]));
+    const enriched = await enrichSearchCards(profiles as Parameters<typeof enrichSearchCards>[0], userId);
+    const map = new Map<string, SearchCardDto>(enriched.map((c) => [c.userId, c]));
 
     return rows.map((r: {
       id: string;
@@ -479,7 +480,6 @@ export class InterestService {
       createdAt: Date;
     }) => {
       const otherId = direction === 'sent' ? r.recipientId : r.senderId;
-      const prof = map.get(otherId);
       // Quiet decline shows as PENDING/EXPIRED neutrally to sender
       const visibleStatus =
         direction === 'sent' && r.status === 'DECLINED' && r.quietDecline ? 'EXPIRED' : r.status;
@@ -490,7 +490,7 @@ export class InterestService {
         note: r.note,
         expiresAt: r.expiresAt.toISOString(),
         createdAt: r.createdAt.toISOString(),
-        profile: prof ? toSearchCard(prof as Parameters<typeof toSearchCard>[0], userId) : null,
+        profile: map.get(otherId) ?? null,
       };
     });
   }

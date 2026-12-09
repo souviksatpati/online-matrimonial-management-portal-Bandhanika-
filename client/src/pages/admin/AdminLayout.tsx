@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, Outlet } from 'react-router-dom';
 import { adminService, AdminUser } from '../../services/adminService.js';
 import { useSeoMeta } from '../../utils/useSeoMeta.js';
+import { HeartLoader } from '../../components/ui/HeartLoader.js';
 import logoImg from '../../assets/brand/logo.png';
 
 export const AdminLayout: React.FC = () => {
@@ -39,7 +40,7 @@ export const AdminLayout: React.FC = () => {
   if (loading) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center text-slate-900">
-        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-[#C81E3D]"></div>
+        <HeartLoader variant="page" label="Loading Admin Control Center..." />
       </div>
     );
   }

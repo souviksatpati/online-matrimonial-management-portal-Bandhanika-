@@ -3,6 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { discoveryService } from '../../services/discoveryService.js';
 import { interactionService } from '../../services/interactionService.js';
 import { api } from '../../services/api.js';
+import { HeartLoader } from '../../components/ui/HeartLoader.js';
 import { ArrowLeft, Bookmark, MapPin, Briefcase, GraduationCap, ShieldCheck, Users, User, Heart, ChevronLeft, ChevronRight, Flag, Ban, Sparkles } from 'lucide-react';
 import { useSeoMeta } from '../../utils/useSeoMeta.js';
 
@@ -14,6 +15,7 @@ export const PublicProfilePage: React.FC = () => {
     noIndex: true,
   });
   const [profile, setProfile] = useState<any>(null);
+  const [viewerStatus, setViewerStatus] = useState<string>('ACTIVE');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [interestNote, setInterestNote] = useState('');
@@ -27,9 +29,14 @@ export const PublicProfilePage: React.FC = () => {
   useEffect(() => {
     if (!matrimonyId) return;
     setLoading(true);
-    discoveryService
-      .getPublicProfile(matrimonyId)
-      .then((data) => setProfile(data))
+    Promise.all([
+      discoveryService.getPublicProfile(matrimonyId),
+      api.get('/profile').then((res) => res.data?.data?.status as string | undefined).catch(() => undefined),
+    ])
+      .then(([data, myStatus]) => {
+        setProfile(data);
+        if (myStatus) setViewerStatus(myStatus);
+      })
       .catch((err) => setError(err?.response?.data?.error?.message || 'Profile is not available.'))
       .finally(() => setLoading(false));
   }, [matrimonyId]);
@@ -69,11 +76,7 @@ export const PublicProfilePage: React.FC = () => {
   };
 
   if (loading) {
-    return (
-      <div className="max-w-4xl mx-auto px-4 py-12 text-center text-slate-500 text-sm">
-        Loading profile...
-      </div>
-    );
+    return <HeartLoader variant="page" label="Loading profile..." />;
   }
 
   if (error || !profile) {
@@ -195,26 +198,50 @@ export const PublicProfilePage: React.FC = () => {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  disabled={sendingInterest || interestSent}
-                  onClick={handleSendInterest}
-                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition ${interestSent
-                    ? 'bg-emerald-600 text-white'
-                    : 'bg-[#C81E3D] hover:bg-[#b01633] text-white disabled:opacity-50'
-                    }`}
-                >
-                  <Heart className={`w-4 h-4 ${interestSent ? 'fill-white' : ''}`} />
-                  {interestSent ? 'Interest Sent' : sendingInterest ? 'Sending...' : 'Send Interest'}
-                </button>
-                {!interestSent && (
-                  <button
-                    type="button"
-                    onClick={() => setShowNoteBox((prev) => !prev)}
-                    className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50"
-                  >
-                    {showNoteBox ? 'Hide Note' : '+ Note'}
-                  </button>
+                {viewerStatus !== 'ACTIVE' ? (
+                  <div className="w-full sm:w-auto flex flex-wrap items-center gap-2 p-2.5 rounded-xl bg-amber-50 border border-amber-200">
+                    <button
+                      type="button"
+                      disabled
+                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold bg-slate-200 text-slate-500 cursor-not-allowed"
+                    >
+                      <Heart className="w-4 h-4" />
+                      Send Interest
+                    </button>
+                    <span className="text-xs font-medium text-amber-900">
+                      Publish your profile to send interests
+                    </span>
+                    <Link
+                      to="/dashboard?wizard=true"
+                      className="px-3 py-1.5 rounded-lg bg-[#C81E3D] hover:bg-[#b01633] text-white text-xs font-bold"
+                    >
+                      Complete and publish now
+                    </Link>
+                  </div>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      disabled={sendingInterest || interestSent}
+                      onClick={handleSendInterest}
+                      className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition ${interestSent
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-[#C81E3D] hover:bg-[#b01633] text-white disabled:opacity-50'
+                        }`}
+                    >
+                      <Heart className={`w-4 h-4 ${interestSent ? 'fill-white' : ''}`} />
+                      {interestSent ? 'Interest Sent' : sendingInterest ? 'Sending...' : 'Send Interest'}
+                    </button>
+                    {!interestSent && (
+                      <button
+                        type="button"
+                        onClick={() => setShowNoteBox((prev) => !prev)}
+                        className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50"
+                      >
+                        {showNoteBox ? 'Hide Note' : '+ Note'}
+                      </button>
+                    )}
+                  </>
                 )}
                 <button
                   type="button"
@@ -392,8 +419,8 @@ export const PublicProfilePage: React.FC = () => {
           disabled={sendingInterest || interestSent}
           onClick={handleSendInterest}
           className={`flex-1 min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition ${interestSent
-              ? 'bg-emerald-600 text-white'
-              : 'bg-[#C81E3D] hover:bg-[#b01633] text-white disabled:opacity-50'
+            ? 'bg-emerald-600 text-white'
+            : 'bg-[#C81E3D] hover:bg-[#b01633] text-white disabled:opacity-50'
             }`}
         >
           <Heart className={`w-4 h-4 ${interestSent ? 'fill-white' : ''}`} />
@@ -403,8 +430,8 @@ export const PublicProfilePage: React.FC = () => {
           type="button"
           onClick={toggleShortlist}
           className={`min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-bold ${profile.isShortlisted
-              ? 'bg-rose-50 border-rose-200 text-rose-700'
-              : 'bg-white border-slate-300 text-slate-700'
+            ? 'bg-rose-50 border-rose-200 text-rose-700'
+            : 'bg-white border-slate-300 text-slate-700'
             }`}
         >
           <Bookmark className={`w-4 h-4 ${profile.isShortlisted ? 'fill-rose-600' : ''}`} />

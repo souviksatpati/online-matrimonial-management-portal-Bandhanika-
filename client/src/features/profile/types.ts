@@ -49,6 +49,7 @@ export interface ProfileDraft {
   dateOfBirth: string;
   email: string;
   mobile: string;
+  whatsappNumber?: string;
 
   // Step 1: Personal Information
   maritalStatus: string;

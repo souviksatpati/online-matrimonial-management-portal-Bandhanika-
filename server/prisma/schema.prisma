@@ -17,6 +17,7 @@ model User {
   email               String    @unique @db.VarChar(254)
   googleId            String?   @unique @map("google_id") @db.VarChar(128)
   mobile              String?   @unique @db.VarChar(20)
+  whatsappNumber      String?   @map("whatsapp_number") @db.VarChar(20)
   pendingMobile       String?   @unique @map("pending_mobile") @db.VarChar(20)
   passwordHash        String    @map("password_hash")
   gender              String?   @db.VarChar(20) // male, female, other

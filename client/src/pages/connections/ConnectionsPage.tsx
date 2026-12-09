@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext.js';
 import { interactionService, ConnectionItem } from '../../services/interactionService.js';
 import { ErrorRetryBanner } from '../../components/ui/ErrorRetryBanner.js';
 import { ProfileAvatar } from '../../components/ui/ProfileAvatar.js';
+import { HeartLoader } from '../../components/ui/HeartLoader.js';
 import { ChatPanel } from '../../components/connections/ChatPanel.js';
 import { Users, Phone, Mail, ShieldAlert, Check, X, Unlink, MessageCircle } from 'lucide-react';
 
@@ -32,7 +33,7 @@ export const ConnectionsPage: React.FC = () => {
     load();
   }, [load]);
 
-  const handleRequestContact = async (connId: string, field: 'phone' | 'email') => {
+  const handleRequestContact = async (connId: string, field: 'phone' | 'email' | 'whatsapp') => {
     const res = await interactionService.requestContactShare(connId, field, 30);
     setTips(res.safeMeetingTips);
     load();
@@ -74,11 +75,7 @@ export const ConnectionsPage: React.FC = () => {
       )}
 
       {loading ? (
-        <div className="space-y-3">
-          {[1, 2].map((n) => (
-            <div key={n} className="h-32 rounded-2xl bg-slate-200/70 animate-pulse" />
-          ))}
-        </div>
+        <HeartLoader variant="section" label="Loading connections..." />
       ) : error ? (
         <ErrorRetryBanner message={error} onRetry={load} retrying={loading} />
       ) : connections.length === 0 ? (
@@ -142,38 +139,72 @@ export const ConnectionsPage: React.FC = () => {
                 </div>
 
                 {/* Shared Contact Display / Request Controls */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-slate-100 text-xs">
-                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <Phone className="w-4 h-4 text-slate-500" />
-                      <span>{conn.sharedContact.phone || 'Phone hidden (Private)'}</span>
-                    </div>
-                    {!conn.sharedContact.phone && (
-                      <button
-                        type="button"
-                        onClick={() => handleRequestContact(conn.id, 'phone')}
-                        className="min-h-[44px] px-3 py-1.5 rounded-lg bg-slate-900 text-white font-bold text-xs shrink-0"
-                      >
-                        Request Phone
-                      </button>
-                    )}
-                  </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-slate-100 text-xs">
+                  {(['phone', 'email', 'whatsapp'] as const).map((field) => {
+                    const sharedVal = conn.sharedContact[field];
+                    const myReq = conn.contactRequests.find(
+                      (r) => r.requesterId === user?.id && r.fieldType === field
+                    );
+                    const reqStatus = myReq?.status;
+                    const label = field === 'phone' ? 'Phone' : field === 'email' ? 'Email' : 'WhatsApp';
+                    const waDigits =
+                      field === 'whatsapp' && sharedVal ? sharedVal.replace(/[^\d]/g, '') : '';
 
-                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <Mail className="w-4 h-4 text-slate-500 shrink-0" />
-                      <span className="truncate">{conn.sharedContact.email || 'Email hidden (Private)'}</span>
-                    </div>
-                    {!conn.sharedContact.email && (
-                      <button
-                        type="button"
-                        onClick={() => handleRequestContact(conn.id, 'email')}
-                        className="min-h-[44px] px-3 py-1.5 rounded-lg bg-slate-900 text-white font-bold text-xs shrink-0"
+                    return (
+                      <div
+                        key={field}
+                        className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2"
                       >
-                        Request Email
-                      </button>
-                    )}
-                  </div>
+                        <div className="flex items-center gap-2 min-w-0">
+                          {field === 'phone' ? (
+                            <Phone className="w-4 h-4 text-slate-500 shrink-0" />
+                          ) : field === 'email' ? (
+                            <Mail className="w-4 h-4 text-slate-500 shrink-0" />
+                          ) : (
+                            <MessageCircle className="w-4 h-4 text-emerald-600 shrink-0" />
+                          )}
+                          <div className="min-w-0">
+                            <p className="font-semibold text-slate-800 truncate">
+                              {sharedVal || `${label} hidden`}
+                            </p>
+                            {!sharedVal && reqStatus && (
+                              <span
+                                className={`inline-block text-[10px] font-bold px-1.5 py-0.5 rounded mt-0.5 ${
+                                  reqStatus === 'PENDING'
+                                    ? 'bg-amber-100 text-amber-800'
+                                    : reqStatus === 'DECLINED'
+                                      ? 'bg-rose-100 text-rose-700'
+                                      : 'bg-slate-200 text-slate-700'
+                                }`}
+                              >
+                                {reqStatus === 'PENDING' ? 'Requested' : reqStatus === 'DECLINED' ? 'Declined' : reqStatus}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        {sharedVal && field === 'whatsapp' && waDigits ? (
+                          <a
+                            href={`https://wa.me/${waDigits}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="min-h-[36px] px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] shrink-0 inline-flex items-center gap-1"
+                          >
+                            Chat on WhatsApp
+                          </a>
+                        ) : !sharedVal ? (
+                          <button
+                            type="button"
+                            disabled={reqStatus === 'PENDING'}
+                            onClick={() => handleRequestContact(conn.id, field)}
+                            className="min-h-[36px] px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white font-bold text-[11px] shrink-0"
+                          >
+                            {reqStatus === 'PENDING' ? 'Requested' : `Request ${label}`}
+                          </button>
+                        ) : null}
+                      </div>
+                    );
+                  })}
                 </div>
 
                 {/* Incoming Contact Share Requests */}

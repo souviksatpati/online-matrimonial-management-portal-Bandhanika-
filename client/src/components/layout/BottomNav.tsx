@@ -33,7 +33,7 @@ export const BottomNav: React.FC = () => {
     { label: 'Matches', path: '/matches', icon: Users },
     { label: 'Search', path: '/search', icon: Search },
     { label: 'Interests', path: '/interests', icon: Heart },
-    { label: 'Messages', path: '/connections', icon: MessageCircle },
+    { label: 'Messages', path: '/messages', icon: MessageCircle },
   ];
 
   const isProfileActive =

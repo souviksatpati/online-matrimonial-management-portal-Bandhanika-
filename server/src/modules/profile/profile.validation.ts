@@ -379,6 +379,14 @@ export const PartialProfileDraftSchema = z
         (val) => !val || /^\+\d{1,4}\d{6,14}$/.test(val),
         'Please enter a valid mobile number with country code (e.g. +919876543210)'
       ),
+    whatsappNumber: z
+      .string()
+      .trim()
+      .optional()
+      .refine(
+        (val) => !val || /^\+\d{1,4}\d{6,14}$/.test(val),
+        'Please enter a valid WhatsApp number with country code (e.g. +919876543210)'
+      ),
     profileFor: z.enum(['self', 'parent', 'guardian', 'sibling', 'relative', 'other']).optional(),
     gender: z.enum(['male', 'female', 'other']).optional(),
     dateOfBirth: z
@@ -386,14 +394,16 @@ export const PartialProfileDraftSchema = z
       .optional()
       .refine((val) => {
         if (!val) return true;
-        const dob = new Date(val);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(val)) return false;
+        const dob = new Date(`${val}T00:00:00Z`);
         if (isNaN(dob.getTime())) return false;
         const today = new Date();
-        let age = today.getFullYear() - dob.getFullYear();
-        const m = today.getMonth() - dob.getMonth();
-        if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) age--;
-        return age >= 18;
-      }, 'You must be at least 18 years old'),
+        if (dob > today) return false;
+        let age = today.getUTCFullYear() - dob.getUTCFullYear();
+        const m = today.getUTCMonth() - dob.getUTCMonth();
+        if (m < 0 || (m === 0 && today.getUTCDate() < dob.getUTCDate())) age--;
+        return age >= 18 && age <= 80;
+      }, 'Please enter a valid date of birth (4-digit year, age 18 to 80)'),
   })
   .superRefine((data, ctx) => {
     if (

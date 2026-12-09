@@ -5,7 +5,7 @@ import { inAppNotificationService } from '../notifications/inAppNotification.ser
 import { toSearchCard, enrichSearchCards, SearchCardDto } from '../search/search.service.js';
 
 export const RequestContactShareSchema = z.object({
-  fieldType: z.enum(['phone', 'email']),
+  fieldType: z.enum(['phone', 'email', 'whatsapp']),
   expiresInDays: z.number().int().min(1).max(365).optional(),
 });
 
@@ -40,7 +40,7 @@ export class ConnectionService {
       prisma.searchProfile.findMany({ where: { userId: { in: otherIds } } }),
       prisma.user.findMany({
         where: { id: { in: otherIds } },
-        select: { id: true, email: true, mobile: true },
+        select: { id: true, email: true, mobile: true, whatsappNumber: true },
       }),
       prisma.searchProfile
         .findMany({ where: { userId: { in: otherIds } } })
@@ -49,7 +49,9 @@ export class ConnectionService {
 
     const profileMap = new Map(profiles.map((p: { userId: string }) => [p.userId, p]));
     const enrichedMap = new Map(enrichedCards.map((c: SearchCardDto) => [c.userId, c]));
-    const userMap = new Map(users.map((u: { id: string; email: string; mobile: string }) => [u.id, u]));
+    const userMap = new Map(
+      users.map((u: { id: string; email: string; mobile: string; whatsappNumber: string | null }) => [u.id, u])
+    );
 
     const now = new Date();
 
@@ -71,9 +73,9 @@ export class ConnectionService {
     }) => {
       const otherId = conn.userA === userId ? conn.userB : conn.userA;
       const prof = profileMap.get(otherId);
-      const otherUser = userMap.get(otherId) as { email: string; mobile: string } | undefined;
+      const otherUser = userMap.get(otherId) as { email: string; mobile: string; whatsappNumber: string | null } | undefined;
 
-      // Only reveal phone or email if explicit APPROVED & unexpired contact_share_request exists!
+      // Only reveal phone, email, or whatsapp if explicit APPROVED & unexpired contact_share_request exists!
       const approvedPhone = conn.contactShareReqs.find(
         (r) =>
           r.requesterId === userId &&
@@ -90,6 +92,14 @@ export class ConnectionService {
           r.status === 'APPROVED' &&
           (!r.expiresAt || r.expiresAt > now)
       );
+      const approvedWhatsapp = conn.contactShareReqs.find(
+        (r) =>
+          r.requesterId === userId &&
+          r.ownerId === otherId &&
+          r.fieldType === 'whatsapp' &&
+          r.status === 'APPROVED' &&
+          (!r.expiresAt || r.expiresAt > now)
+      );
 
       return {
         id: conn.id,
@@ -102,6 +112,7 @@ export class ConnectionService {
         sharedContact: {
           phone: approvedPhone && otherUser ? otherUser.mobile : null,
           email: approvedEmail && otherUser ? otherUser.email : null,
+          whatsapp: approvedWhatsapp && otherUser ? otherUser.whatsappNumber : null,
         },
         contactRequests: conn.contactShareReqs.map((r) => ({
           id: r.id,

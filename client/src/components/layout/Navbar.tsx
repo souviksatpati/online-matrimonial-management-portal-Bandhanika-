@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.js';
-import { User, Shield, LogOut, UserPlus, Pencil, Bell, ShieldCheck, UsersRound, Lock, SlidersHorizontal, Ban, HelpCircle, CreditCard, Menu } from 'lucide-react';
+import { User, Shield, LogOut, UserPlus, Pencil, Bell, UsersRound, Lock, SlidersHorizontal, Ban, HelpCircle, CreditCard, Menu } from 'lucide-react';
 import logoImg from '../../assets/brand/logo.png';
 import { MobileMenu } from './MobileMenu.js';
 import { profileService } from '../../features/profile/profileService.js';
 import { interactionService } from '../../services/interactionService.js';
+import { api } from '../../services/api.js';
 
 export const Navbar: React.FC = () => {
   const { user, requestSignOut } = useAuth();
@@ -16,27 +17,37 @@ export const Navbar: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [profileStatus, setProfileStatus] = useState<string>('not_started');
   const [completenessPercent, setCompletenessPercent] = useState<number>(0);
+  const [profileLoaded, setProfileLoaded] = useState<boolean>(false);
+  const [canPublishNow, setCanPublishNow] = useState<boolean>(false);
   const [unreadCount, setUnreadCount] = useState<number>(0);
+  const [unreadMessages, setUnreadMessages] = useState<number>(0);
   const menuRef = useRef<HTMLDivElement>(null);
   const isPreviewSignedIn = location.search.includes('preview=signed_in');
 
-  // Sync unread notifications count
+  // Sync unread notifications & messages count
   useEffect(() => {
     if (!user || isPreviewSignedIn) {
       setUnreadCount(0);
+      setUnreadMessages(0);
       return;
     }
     let active = true;
     const loadNotifications = async () => {
       try {
-        const res = await interactionService.getNotifications();
-        if (active) setUnreadCount(res.unreadCount || 0);
+        const [notifRes, msgRes] = await Promise.all([
+          interactionService.getNotifications(),
+          api.get('/messages/unread-count').catch(() => ({ data: { data: { unreadCount: 0 } } })),
+        ]);
+        if (active) {
+          setUnreadCount(notifRes.unreadCount || 0);
+          setUnreadMessages(msgRes.data?.data?.unreadCount || 0);
+        }
       } catch {
         // Ignore network/auth errors in header polling
       }
     };
     loadNotifications();
-    const interval = setInterval(loadNotifications, 30000);
+    const interval = setInterval(loadNotifications, 20000);
     return () => {
       active = false;
       clearInterval(interval);
@@ -54,9 +65,25 @@ export const Navbar: React.FC = () => {
         if (active && draft) {
           setProfileStatus(draft.profileStatus);
           setCompletenessPercent(draft.completenessPercent || 0);
+          const ready = Boolean(
+            draft.gender &&
+              draft.dateOfBirth &&
+              draft.maritalStatus &&
+              draft.heightCm &&
+              draft.religion &&
+              draft.motherTongue &&
+              draft.educationList?.length &&
+              draft.careerList?.length &&
+              draft.state &&
+              draft.city &&
+              draft.photos?.length
+          );
+          setCanPublishNow(ready && !['ACTIVE', 'PENDING_APPROVAL', 'APPROVED', 'published_preview'].includes(draft.profileStatus));
         }
       } catch {
         // Ignore
+      } finally {
+        if (active) setProfileLoaded(true);
       }
     };
 
@@ -107,6 +134,9 @@ export const Navbar: React.FC = () => {
 
   // Determine dynamic button label (Returning-user logic: ONLY "Change Your Details" once confirmed/published)
   const getButtonLabel = () => {
+    if (!profileLoaded) {
+      return 'Loading profile...';
+    }
     if (isPublishedState) {
       return 'Change Your Details';
     }
@@ -187,6 +217,18 @@ export const Navbar: React.FC = () => {
                   Connections
                 </Link>
                 <Link
+                  to="/messages"
+                  className={`relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition ${location.pathname === '/messages' ? 'text-[#C81E3D] bg-rose-50' : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                >
+                  <span>Messages</span>
+                  {unreadMessages > 0 && (
+                    <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#C81E3D] text-white text-[10px] font-bold flex items-center justify-center">
+                      {unreadMessages > 99 ? '99+' : unreadMessages}
+                    </span>
+                  )}
+                </Link>
+                <Link
                   to="/plans"
                   className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition ${location.pathname === '/plans' ? 'text-amber-800 bg-amber-100' : 'text-amber-700 bg-amber-50 hover:bg-amber-100'
                     }`}
@@ -209,6 +251,15 @@ export const Navbar: React.FC = () => {
                   </span>
                 )}
               </Link>
+              {canPublishNow && (
+                <button
+                  type="button"
+                  onClick={() => navigate('/dashboard?step=7&wizard=true')}
+                  className="hidden md:inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-sm transition"
+                >
+                  <span>Publish now</span>
+                </button>
+              )}
               {/* Primary Action Button on tablet/desktop (on phones it stays on the page, not in hamburger) */}
               <button
                 type="button"
@@ -274,16 +325,6 @@ export const Navbar: React.FC = () => {
                     >
                       <Shield className="w-4 h-4 text-rose-600" />
                       <span>Account and security</span>
-                    </Link>
-
-                    <Link
-                      to="/verification"
-                      onClick={() => setMenuOpen(false)}
-                      className="flex items-center gap-2.5 px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition"
-                      role="menuitem"
-                    >
-                      <ShieldCheck className="w-4 h-4 text-rose-600" />
-                      <span>Verification</span>
                     </Link>
 
                     <Link

@@ -1,6 +1,30 @@
 # Project Progress & Status
 
 ## What is DONE
+- **Part G (Speed & Cold Starts)**:
+  - Done: Verified `/api/health` runs `SELECT 1` to wake both API & Neon; added 15s timeout, 3x GET backoff retry, and `"Waking up Bandhanika, one moment..."` `<HeartLoader>` overlay in `api.ts`/`App.tsx`; documented free 5-minute external pinger steps in `docs/DEPLOY.md`.
+  - Not done: Live post-deploy measurement on `https://bandhanika.vercel.app` (runs in Part H/I).
+  - Next: Part H (Backup hosted DB, run all tests, deploy `main`, smoke-test live URL).
+- **Part F (Admin Panel Cleanup & Honest Badges)**:
+  - Done: Removed Verification Queue & CMS/Settings from admin navigation/routes and member `/verification` link from `Navbar.tsx`/`App.tsx`; updated `getVerificationBadgeLabel` to show only `"Email verified"` / `"Registered"`; verified Super Admin access across all remaining admin routes; listed env defaults in `docs/DEPLOY.md`.
+  - Not done: Full live Super Admin E2E click-through (Part I).
+  - Next: Part G (Speed & cold-start optimization).
+- **Part E (`<HeartLoader>` Animation)**:
+  - Done: Created `<HeartLoader>` (`client/src/components/ui/HeartLoader.tsx`, crimson+gold SVG trail, <4KB, 200ms delay, `prefers-reduced-motion`, `role="status"`); replaced grey loading skeletons in `App.tsx`, `MatchesPage`, `SearchPage`, `PublicProfilePage`, `InterestsPage`, `ConnectionsPage`, `NotificationsPage`, `MessagesPage`, `ChatPanel`, and `AdminLayout`.
+  - Not done: Slow-network Playwright verification (Part I).
+  - Next: Part F (Admin cleanup & honest verification badges).
+- **Part D (WhatsApp-Style `/messages`)**:
+  - Done: Added `GET /api/messages/conversations` + `beforeSeq` pagination + `/messages?connectionId=...` notification links in `message.service.ts`; built shared `ChatConversationView` (`ChatPanel.tsx`) & 2-column WhatsApp-Web `MessagesPage.tsx`; added `"Messages"` link + unread badge to `Navbar.tsx` & `BottomNav.tsx`.
+  - Not done: Two-user Playwright chat E2E verification (Part I).
+  - Next: Part E (`<HeartLoader>`).
+- **Part C (Interests, Connections & Contact Sharing)**:
+  - Done: Added `'whatsapp'` contact share request/approve/decline/revoke in `connection.service.ts`, `interactionService.ts`, and `ConnectionsPage.tsx` with `"Chat on WhatsApp"` (`https://wa.me/...`) button; gated `"Send Interest"` on `PublicProfilePage.tsx` when viewer profile is not `ACTIVE`.
+  - Not done: End-to-end WhatsApp contact share Playwright check (Part I).
+  - Next: Part D (WhatsApp-style `/messages`).
+- **Part B (Photos Stored & Visible Everywhere)**:
+  - Done: Wired `syncSearchProfile` into `uploadPhoto`, `updatePhoto`, `reorderPhotos`, and `deletePhoto` (`photo.service.ts`); upgraded `interest.service.ts` to use `enrichSearchCards` for card photos & blur placeholders; enriched `inAppNotification.service.ts` + `NotificationsPage.tsx` with actor `<ProfileAvatar>`.
+  - Not done: Two-account Playwright photo upload & visibility proof (Part I).
+  - Next: Part C (Interests, connections & WhatsApp contact sharing).
 - **Part J (Verification, Screenshots & Final Report)**:
   - Done: Ran full `typecheck`, `lint` (0 errors), `build`, client unit tests (22/22), and server unit tests (40/40); created `scripts/verify_parts_a_to_j.mjs` and captured `1366x768` & `390x844` screenshots (`docs/screenshots/final/`); verified landing `sou.png` framing and zero desktop scroll.
   - Not done: Full PostgreSQL E2E & `db:check-profile` verification (requires local PostgreSQL service running + `.env` in worktree or main repo) and live Vercel/Render deployment (awaiting user confirmation).
@@ -312,3 +336,7 @@
 - **Responsive Part 6 (Admin Panel):** Turned admin sidebar into a slide-in drawer below `1024px` with mobile/tablet top bar, 2-column stat cards on phones, `<ResponsiveTable>` on Admin Users, and internally scrollable confirmation dialogs (`90dvh`).
 - **Responsive Part 7 (Verification):** Added [verify_responsive_part7.mjs](file:///E:/matrimonial_portal/scripts/verify_responsive_part7.mjs) and verified all public pages across `320x568`, `360x740`, `390x844`, `768x1024`, and `1366x768` with zero horizontal overflow; inspected `390x844` and `768x1024` screenshots in [docs/screenshots/responsive-part7](file:///E:/matrimonial_portal/docs/screenshots/responsive-part7).
 - **Mobile Hero, Dashboard Banner & Reliable Sign Out:** Updated mobile `/` to a photo-on-top (`cleanForegroundImg` at `56% 18%` showing both faces) + maroon-panel-below layout; cropped `sec-mobile-banner.webp` (`908x768`) for mobile `/dashboard` with rounded-top ivory sheet and 2-column quick-link tiles; added global Sign Out confirm dialog, cross-tab `BroadcastChannel`/`storage` sync, `Cache-Control: no-store` on authenticated `/api` responses, BottomNav Profile sheet, Account Sign Out buttons, and `google.oauth.test.ts` logout revocation test.
+
+## Round 2 — Part A (Save, Publish & Remember Details)
+- Done: Added `whatsappNumber` (DB migration `20261209174159_add_whatsapp_number` + API + Step 1), fixed 4-digit DOB (18–80) validation, unified Step 7 `"Save & Publish"` + `"Your profile is live"` screen + `"Publish now"` header button, and fixed initial loading flash so `"Enter Your Details"` never flashes on published profiles (root cause: `profileStatus` defaulted to `DRAFT` before `/api/profile` resolved).
+- Next: Part B (Photos storage & visibility across all views).

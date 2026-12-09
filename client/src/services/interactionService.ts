@@ -27,12 +27,13 @@ export interface ConnectionItem {
   sharedContact: {
     phone: string | null;
     email: string | null;
+    whatsapp: string | null;
   };
   contactRequests: Array<{
     id: string;
     requesterId: string;
     ownerId: string;
-    fieldType: 'phone' | 'email';
+    fieldType: 'phone' | 'email' | 'whatsapp';
     status: string;
     expiresAt: string | null;
   }>;
@@ -46,6 +47,9 @@ export interface InAppNotification {
   linkUrl: string | null;
   isRead: boolean;
   createdAt: string;
+  actorName?: string | null;
+  actorPhotoUrl?: string | null;
+  actorBlurUrl?: string | null;
 }
 
 export const interactionService = {
@@ -94,7 +98,7 @@ export const interactionService = {
     await api.patch(`/connections/${id}/first-message-rule`, { firstMessageRule });
   },
 
-  async requestContactShare(connectionId: string, fieldType: 'phone' | 'email', expiresInDays?: number) {
+  async requestContactShare(connectionId: string, fieldType: 'phone' | 'email' | 'whatsapp', expiresInDays?: number) {
     const res = await api.post(`/connections/${connectionId}/contact-requests`, {
       fieldType,
       expiresInDays,
