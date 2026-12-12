@@ -11,6 +11,7 @@ import { csrfProtection } from './middleware/csrf.js';
 import { apiRateLimiter } from './middleware/rateLimiter.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { authRouter } from './modules/auth/auth.router.js';
+import { bootstrapRouter } from './modules/auth/bootstrap.router.js';
 import { profileRouter } from './modules/profile/profile.router.js';
 import { referenceRouter } from './modules/reference/reference.router.js';
 import { photoRouter, photoAccessRouter } from './modules/photos/photo.router.js';
@@ -189,6 +190,7 @@ export const createApp = (): Express => {
 
   // 8. API Modules
   app.use('/api/auth', authRouter);
+  app.use('/api', bootstrapRouter);
   app.use('/api/verification', verificationRouter);
   app.use('/api/admin/verification', verificationAdminRouter);
   app.use('/api/delegates', delegateRouter);

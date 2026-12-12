@@ -6,6 +6,15 @@ interface CacheEntry<T> {
 const store = new Map<string, CacheEntry<unknown>>();
 const inflight = new Map<string, Promise<unknown>>();
 
+export function getCachedValue<T>(key: string): T | null {
+  const existing = store.get(key) as CacheEntry<T> | undefined;
+  return existing ? existing.data : null;
+}
+
+export function setCachedValue<T>(key: string, data: T, staleTimeMs = 60_000): void {
+  store.set(key, { data, expiresAt: Date.now() + staleTimeMs });
+}
+
 export async function cachedFetch<T>(
   key: string,
   fetcher: () => Promise<T>,

@@ -16,6 +16,7 @@ import {
 } from '../../utils/errors.js';
 
 export const GOOGLE_OAUTH_COOKIE = 'bandhanika_google_oauth';
+export const PENDING_GOOGLE_COOKIE = 'bandhanika_pending_google';
 
 export interface GoogleUserInfo {
   sub: string;
@@ -103,15 +104,33 @@ export class GoogleOAuthService {
     }
   }
 
+  signPendingGoogleUser(userInfo: GoogleUserInfo): string {
+    return this.signPayload({
+      sub: userInfo.sub,
+      email: userInfo.email.trim().toLowerCase(),
+      email_verified: true,
+      name: userInfo.name,
+      exp: Date.now() + 10 * 60 * 1000,
+    });
+  }
+
+  verifyPendingGoogleUser(token?: string): GoogleUserInfo | null {
+    const parsed = this.verifySignedPayload<GoogleUserInfo & { exp: number }>(token);
+    if (!parsed || !parsed.sub || !parsed.email) return null;
+    return {
+      sub: parsed.sub,
+      email: parsed.email.trim().toLowerCase(),
+      email_verified: true,
+      name: parsed.name,
+    };
+  }
+
   createAuthorizationRequest(
     consentAccepted: boolean,
     flow: 'applicant' | 'admin' = 'applicant'
   ): { authUrl: string; stateCookieValue: string } {
     if (!this.isConfigured()) {
       throw new AppError('Google Sign-In is not configured on this server', 503, 'GOOGLE_NOT_CONFIGURED');
-    }
-    if (!consentAccepted) {
-      throw new BadRequestError('You must agree to the Terms of Service and Privacy Notice before continuing.');
     }
 
     const state = crypto.randomBytes(24).toString('hex');
@@ -123,7 +142,7 @@ export class GoogleOAuthService {
       state,
       nonce,
       codeVerifier,
-      consentAccepted: true,
+      consentAccepted,
       flow,
       exp: Date.now() + 10 * 60 * 1000,
     });
@@ -258,13 +277,19 @@ export class GoogleOAuthService {
     deviceInfo: DeviceInfo,
     options?: { consentAccepted?: boolean; ipAddress?: string; userAgent?: string }
   ) {
-    const email = userInfo.email.toLowerCase();
+    const email = userInfo.email.trim().toLowerCase();
     const matchedByGoogle = await prisma.$queryRaw<{ id: string }[]>`
       SELECT id FROM users WHERE google_id = ${userInfo.sub} LIMIT 1
     `;
-    const existing = matchedByGoogle[0]
-      ? await prisma.user.findUnique({ where: { id: matchedByGoogle[0].id } })
-      : await prisma.user.findUnique({ where: { email } });
+    const matchedByEmail = matchedByGoogle[0]
+      ? []
+      : await prisma.$queryRaw<{ id: string }[]>`
+          SELECT id FROM users WHERE LOWER(TRIM(email)) = ${email} LIMIT 1
+        `;
+    const matchedId = matchedByGoogle[0]?.id || matchedByEmail[0]?.id;
+    const existing = matchedId
+      ? await prisma.user.findUnique({ where: { id: matchedId } })
+      : null;
 
     if (existing) {
       if (['suspended', 'banned', 'deactivated'].includes(existing.accountStatus.toLowerCase())) {
@@ -277,13 +302,11 @@ export class GoogleOAuthService {
 
       if (!existing.emailVerified) {
         const shouldActivate =
-          existing.mobileVerified &&
           existing.accountStatus === CONSTANTS.ACCOUNT_STATUS.PENDING_VERIFICATION;
-        const newLevel =
-          existing.mobileVerified &&
-          existing.verificationLevel < CONSTANTS.VERIFICATION_LEVELS.CONTACT_VERIFIED
-            ? CONSTANTS.VERIFICATION_LEVELS.CONTACT_VERIFIED
-            : existing.verificationLevel;
+        const newLevel = Math.max(
+          existing.verificationLevel,
+          CONSTANTS.VERIFICATION_LEVELS.REGISTERED
+        );
 
         await prisma.user.update({
           where: { id: existing.id },
@@ -314,14 +337,17 @@ export class GoogleOAuthService {
       return {
         status: 'LOGGED_IN' as const,
         isNewUser: false,
+        needsPasswordPrompt: !existing.hasPassword,
         sessionToken: session.sessionToken,
         expiresAt: session.expiresAt,
       };
     }
 
-    // New user creation requires recorded consent
+    // New user: require explicit consent screen before creating the account
     if (!options?.consentAccepted) {
-      throw new BadRequestError('Consent to Terms of Service and Privacy Notice is required to create an account.');
+      return {
+        status: 'NEEDS_CONSENT' as const,
+      };
     }
 
     const randomSecret = crypto.randomBytes(32).toString('hex') + 'A1!';
@@ -343,12 +369,12 @@ export class GoogleOAuthService {
       const now = new Date();
       await tx.$executeRaw`
         INSERT INTO users (
-          id, matrimony_id, full_name, email, google_id, password_hash,
+          id, matrimony_id, full_name, email, google_id, password_hash, has_password,
           account_status, verification_level, email_verified, mobile_verified,
           last_login_at, created_at, updated_at
         ) VALUES (
-          ${userId}, ${matrimonyId}, ${displayName}, ${email}, ${userInfo.sub}, ${passwordHash},
-          ${CONSTANTS.ACCOUNT_STATUS.PENDING_VERIFICATION}, ${CONSTANTS.VERIFICATION_LEVELS.REGISTERED},
+          ${userId}, ${matrimonyId}, ${displayName}, ${email}, ${userInfo.sub}, ${passwordHash}, false,
+          ${CONSTANTS.ACCOUNT_STATUS.ACTIVE}, ${CONSTANTS.VERIFICATION_LEVELS.CONTACT_VERIFIED},
           true, false, ${now}, ${now}, ${now}
         )
       `;
@@ -393,6 +419,7 @@ export class GoogleOAuthService {
     return {
       status: 'LOGGED_IN' as const,
       isNewUser: true,
+      needsPasswordPrompt: true,
       sessionToken: session.sessionToken,
       expiresAt: session.expiresAt,
     };

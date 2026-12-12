@@ -4,12 +4,9 @@ import { useAuth } from '../../context/AuthContext.js';
 import { User, Shield, LogOut, UserPlus, Pencil, Bell, UsersRound, Lock, SlidersHorizontal, Ban, HelpCircle, CreditCard, Menu } from 'lucide-react';
 import logoImg from '../../assets/brand/logo.png';
 import { MobileMenu } from './MobileMenu.js';
-import { profileService } from '../../features/profile/profileService.js';
-import { interactionService } from '../../services/interactionService.js';
-import { api } from '../../services/api.js';
 
 export const Navbar: React.FC = () => {
-  const { user, requestSignOut } = useAuth();
+  const { user, bootstrap, checkAuth, requestSignOut } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -24,82 +21,43 @@ export const Navbar: React.FC = () => {
   const menuRef = useRef<HTMLDivElement>(null);
   const isPreviewSignedIn = location.search.includes('preview=signed_in');
 
-  // Sync unread notifications & messages count
+  // Sync counts & profile summary from single /api/bootstrap response + 60s visibility-aware poll
+  useEffect(() => {
+    if (!bootstrap) return;
+    setProfileStatus(bootstrap.profile.status);
+    setCompletenessPercent(bootstrap.profile.completenessPercent || 0);
+    setCanPublishNow(bootstrap.profile.canPublishNow);
+    setProfileLoaded(true);
+    setUnreadCount(bootstrap.counts.unreadNotifications || 0);
+    setUnreadMessages(bootstrap.counts.unreadMessages || 0);
+  }, [bootstrap]);
+
   useEffect(() => {
     if (!user || isPreviewSignedIn) {
       setUnreadCount(0);
       setUnreadMessages(0);
       return;
     }
-    let active = true;
-    const loadNotifications = async () => {
-      try {
-        const [notifRes, msgRes] = await Promise.all([
-          interactionService.getNotifications(),
-          api.get('/messages/unread-count').catch(() => ({ data: { data: { unreadCount: 0 } } })),
-        ]);
-        if (active) {
-          setUnreadCount(notifRes.unreadCount || 0);
-          setUnreadMessages(msgRes.data?.data?.unreadCount || 0);
-        }
-      } catch {
-        // Ignore network/auth errors in header polling
-      }
-    };
-    loadNotifications();
-    const interval = setInterval(loadNotifications, 20000);
-    return () => {
-      active = false;
-      clearInterval(interval);
-    };
-  }, [user, isPreviewSignedIn, location.pathname]);
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+      checkAuth();
+    }, 60000);
+    return () => clearInterval(interval);
+  }, [user, isPreviewSignedIn, checkAuth]);
 
-  // Sync profile draft completeness for dynamic header button label
   useEffect(() => {
-    if (!user) return;
-    let active = true;
-
-    const checkDraft = async () => {
-      try {
-        const draft = await profileService.getProfile(user.id);
-        if (active && draft) {
-          setProfileStatus(draft.profileStatus);
-          setCompletenessPercent(draft.completenessPercent || 0);
-          const ready = Boolean(
-            draft.gender &&
-              draft.dateOfBirth &&
-              draft.maritalStatus &&
-              draft.heightCm &&
-              draft.religion &&
-              draft.motherTongue &&
-              draft.educationList?.length &&
-              draft.careerList?.length &&
-              draft.state &&
-              draft.city &&
-              draft.photos?.length
-          );
-          setCanPublishNow(ready && !['ACTIVE', 'PENDING_APPROVAL', 'APPROVED', 'published_preview'].includes(draft.profileStatus));
-        }
-      } catch {
-        // Ignore
-      } finally {
-        if (active) setProfileLoaded(true);
-      }
-    };
-
-    checkDraft();
     const handleProfileUpdated = (e: Event) => {
       const detail = (e as CustomEvent<{ profileStatus?: string; completenessPercent?: number }>).detail;
-      if (!active || !detail) return;
+      if (!detail) return;
       if (detail.profileStatus) setProfileStatus(detail.profileStatus);
       if (typeof detail.completenessPercent === 'number') setCompletenessPercent(detail.completenessPercent);
     };
     window.addEventListener('bandhanika:profile-updated', handleProfileUpdated);
     return () => {
-      active = false;
       window.removeEventListener('bandhanika:profile-updated', handleProfileUpdated);
     };
-  }, [user]);
+  }, []);
 
   // Close account menu on click outside
   useEffect(() => {

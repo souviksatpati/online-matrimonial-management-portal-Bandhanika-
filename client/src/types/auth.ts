@@ -11,6 +11,8 @@ export interface User {
   emailVerified: boolean;
   mobileVerified: boolean;
   accountStatus: string;
+  hasPassword?: boolean;
+  hasGoogle?: boolean;
 }
 
 export interface SessionInfo {

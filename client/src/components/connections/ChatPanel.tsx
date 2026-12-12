@@ -121,7 +121,11 @@ export const ChatConversationView: React.FC<ChatConversationViewProps> = ({
     setLoading(true);
     setMessages([]);
     fetchMessages();
-    const timer = setInterval(fetchMessages, 3500);
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+      fetchMessages();
+    }, 10000);
     return () => clearInterval(timer);
   }, [fetchMessages]);
 
@@ -160,15 +164,29 @@ export const ChatConversationView: React.FC<ChatConversationViewProps> = ({
   const submitMessage = async () => {
     const text = input.trim();
     if (!text || sending) return;
+    const tempId = `temp_${Date.now()}`;
+    const optimistic: ChatMessage = {
+      id: tempId,
+      senderId: user?.id || '',
+      seqNo: (messages[messages.length - 1]?.seqNo ?? 0) + 1,
+      body: text,
+      status: 'SENT',
+      readByOther: false,
+      createdAt: new Date().toISOString(),
+    };
+    setMessages((prev) => [...prev, optimistic]);
+    setInput('');
+    setTimeout(() => scrollToBottom('smooth'), 20);
+
     setSending(true);
     setError(null);
     try {
       const res = await api.post(`/messages/${connectionId}`, { body: text });
       const created = res.data?.data as ChatMessage;
-      setMessages((prev) => [...prev, created]);
-      setInput('');
-      setTimeout(() => scrollToBottom('smooth'), 40);
+      setMessages((prev) => prev.map((m) => (m.id === tempId ? created : m)));
     } catch (err: any) {
+      setMessages((prev) => prev.filter((m) => m.id !== tempId));
+      setInput(text);
       setError(err?.response?.data?.error?.message || 'Failed to send message.');
     } finally {
       setSending(false);

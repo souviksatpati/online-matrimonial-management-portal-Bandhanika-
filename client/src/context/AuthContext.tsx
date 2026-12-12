@@ -2,8 +2,24 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import { api } from '../services/api.js';
 import { User } from '../types/auth.js';
 
+export interface BootstrapData {
+  profile: {
+    status: string;
+    completenessPercent: number;
+    canPublishNow: boolean;
+  };
+  counts: {
+    unreadNotifications: number;
+    unreadMessages: number;
+    shortlistCount: number;
+    pendingReceivedInterests: number;
+    activeConnections: number;
+  };
+}
+
 interface AuthContextType {
   user: User | null;
+  bootstrap: BootstrapData | null;
   loading: boolean;
   setUser: (user: User | null) => void;
   checkAuth: () => Promise<void>;
@@ -16,9 +32,57 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 const AUTH_CHANNEL_NAME = 'bandhanika_auth';
 const SIGNED_OUT_STORAGE_KEY = 'bandhanika:signed_out_at';
+const SIGNED_IN_HINT_KEY = 'bandhanika:signed_in_hint';
+export const RETURN_TO_STORAGE_KEY = 'bandhanika:return_to';
+
+function readSignedInHint(): User | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(SIGNED_IN_HINT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as User & { ok?: boolean };
+    if (parsed && parsed.ok && parsed.id) {
+      return parsed;
+    }
+  } catch {
+    // Ignore invalid storage
+  }
+  return null;
+}
+
+function writeSignedInHint(u: User | null) {
+  if (typeof window === 'undefined') return;
+  try {
+    if (u) {
+      window.localStorage.setItem(
+        SIGNED_IN_HINT_KEY,
+        JSON.stringify({
+          ok: true,
+          id: u.id,
+          matrimonyId: u.matrimonyId,
+          fullName: u.fullName,
+          email: '',
+          mobile: '',
+          gender: u.gender || '',
+          verificationLevel: u.verificationLevel,
+          emailVerified: u.emailVerified,
+          mobileVerified: u.mobileVerified,
+          accountStatus: u.accountStatus,
+          hasPassword: u.hasPassword,
+          hasGoogle: u.hasGoogle,
+        })
+      );
+    } else {
+      window.localStorage.removeItem(SIGNED_IN_HINT_KEY);
+    }
+  } catch {
+    // Ignore storage error
+  }
+}
 
 function clearClientAuthStorage() {
   if (typeof window === 'undefined') return;
+  window.localStorage.removeItem(SIGNED_IN_HINT_KEY);
   const clearKeys = (storage: Storage) => {
     const keysToRemove: string[] = [];
     for (let i = 0; i < storage.length; i++) {
@@ -34,8 +98,10 @@ function clearClientAuthStorage() {
 }
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [user, setUser] = useState<User | null>(() => readSignedInHint());
+  const [bootstrap, setBootstrap] = useState<BootstrapData | null>(null);
+  const [loading, setLoading] = useState<boolean>(() => !readSignedInHint());
+  const [reconnecting, setReconnecting] = useState<boolean>(false);
   const [confirmOpen, setConfirmOpen] = useState<boolean>(false);
   const [signingOut, setSigningOut] = useState<boolean>(false);
   const [signedOutNotice, setSignedOutNotice] = useState<string | null>(() => {
@@ -71,15 +137,42 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     try {
-      setLoading(true);
-      const res = await api.get('/auth/me');
-      if (res.data.success && res.data.data) {
-        setUser(res.data.data);
-      } else {
-        setUser(null);
+      if (!readSignedInHint()) {
+        setLoading(true);
       }
-    } catch {
-      setUser(null);
+      const res = await api.get('/bootstrap');
+      setReconnecting(false);
+      const data = res.data?.data;
+      if (res.data?.success && data?.member) {
+        setUser(data.member);
+        setBootstrap({ profile: data.profile, counts: data.counts });
+        writeSignedInHint(data.member);
+      } else {
+        writeSignedInHint(null);
+        setUser(null);
+        setBootstrap(null);
+      }
+    } catch (err: any) {
+      const status = err?.response?.status;
+      if (status === 401) {
+        setReconnecting(false);
+        writeSignedInHint(null);
+        setUser(null);
+        setBootstrap(null);
+        if (typeof window !== 'undefined') {
+          const cur = window.location.pathname + window.location.search;
+          if (cur && !cur.startsWith('/login') && !cur.startsWith('/admin') && cur !== '/') {
+            try {
+              window.sessionStorage.setItem(RETURN_TO_STORAGE_KEY, cur);
+            } catch {
+              // Ignore
+            }
+          }
+        }
+      } else {
+        // Network / timeout / cold-start / 5xx: keep user signed in and retry in background
+        setReconnecting(true);
+      }
     } finally {
       setLoading(false);
     }
@@ -135,6 +228,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     checkAuth();
   }, [checkAuth]);
 
+  useEffect(() => {
+    if (!reconnecting) return;
+    const timer = window.setTimeout(() => {
+      checkAuth();
+    }, 3000);
+    return () => window.clearTimeout(timer);
+  }, [reconnecting, checkAuth]);
+
   // Cross-tab sign-out sync + bfcache Back button protection
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -180,6 +281,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     <AuthContext.Provider
       value={{
         user,
+        bootstrap,
         loading,
         setUser,
         checkAuth,
@@ -189,6 +291,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         clearSignedOutNotice,
       }}
     >
+      {reconnecting && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[90] px-4 py-1.5 rounded-full bg-slate-900/90 text-white text-xs font-semibold shadow-lg flex items-center gap-2"
+        >
+          <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+          <span>Reconnecting...</span>
+        </div>
+      )}
       {children}
 
       {/* Global Sign-Out Confirmation Dialog */}

@@ -18,10 +18,9 @@ export const HeartLoader: React.FC<HeartLoaderProps> = ({
   variant = 'section',
   label = 'Loading...',
   delayMs,
-  minVisibleMs = 400,
   className = '',
 }) => {
-  const effectiveDelay = delayMs ?? (variant === 'inline' ? 0 : 200);
+  const effectiveDelay = delayMs ?? (variant === 'inline' ? 0 : 800);
   const [shown, setShown] = useState(effectiveDelay === 0);
 
   useEffect(() => {
@@ -31,7 +30,7 @@ export const HeartLoader: React.FC<HeartLoaderProps> = ({
     }
     const timer = window.setTimeout(() => setShown(true), effectiveDelay);
     return () => window.clearTimeout(timer);
-  }, [effectiveDelay, minVisibleMs]);
+  }, [effectiveDelay]);
 
   if (!shown) {
     return null;

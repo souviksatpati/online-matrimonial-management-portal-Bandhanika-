@@ -42,21 +42,45 @@ export const InterestsPage: React.FC = () => {
   }, [load]);
 
   const handleAccept = async (id: string) => {
-    await interactionService.acceptInterest(id);
+    const prev = items;
+    setItems((cur) => cur.map((x) => (x.id === id ? { ...x, status: 'ACCEPTED' } : x)));
     setBanner('Interest accepted! You are now connected. Contact details remain private until shared.');
-    load();
+    try {
+      await interactionService.acceptInterest(id);
+      load();
+    } catch {
+      setItems(prev);
+      setBanner(null);
+      setError('Could not accept interest. Please try again.');
+    }
   };
 
   const handleDecline = async (id: string, quiet: boolean) => {
-    await interactionService.declineInterest(id, quiet);
+    const prev = items;
+    setItems((cur) => cur.map((x) => (x.id === id ? { ...x, status: 'DECLINED' } : x)));
     setBanner(quiet ? 'Interest quietly declined.' : 'Interest declined with neutral notice.');
-    load();
+    try {
+      await interactionService.declineInterest(id, quiet);
+      load();
+    } catch {
+      setItems(prev);
+      setBanner(null);
+      setError('Could not decline interest. Please try again.');
+    }
   };
 
   const handleWithdraw = async (id: string) => {
-    await interactionService.withdrawInterest(id);
+    const prev = items;
+    setItems((cur) => cur.map((x) => (x.id === id ? { ...x, status: 'WITHDRAWN' } : x)));
     setBanner('Interest withdrawn.');
-    load();
+    try {
+      await interactionService.withdrawInterest(id);
+      load();
+    } catch {
+      setItems(prev);
+      setBanner(null);
+      setError('Could not withdraw interest. Please try again.');
+    }
   };
 
   const handleManualSend = async (e: React.FormEvent) => {

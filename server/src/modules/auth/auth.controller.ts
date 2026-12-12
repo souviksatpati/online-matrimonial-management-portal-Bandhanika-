@@ -3,6 +3,7 @@ import { authService } from './auth.service.js';
 import {
   googleOAuthService,
   GOOGLE_OAUTH_COOKIE,
+  PENDING_GOOGLE_COOKIE,
 } from './googleOAuth.service.js';
 import { sessionService } from '../session/session.service.js';
 import { adminAuthService } from '../admin/admin.auth.service.js';
@@ -390,8 +391,25 @@ export class AuthController {
         emailVerified: user.emailVerified,
         mobileVerified: user.mobileVerified,
         accountStatus: user.accountStatus,
+        hasPassword: user.hasPassword,
+        hasGoogle: Boolean(user.googleId),
       },
     });
+  }
+
+  // 14b. Set or change password for authenticated user
+  async setPassword(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      if (!req.user) {
+        res.status(401).json({ success: false, error: { message: 'Unauthorized' } });
+        return;
+      }
+      const { password } = req.body as { password?: string };
+      const data = await authService.setAccountPassword(req.user.id, password || '');
+      res.json({ success: true, data });
+    } catch (error) {
+      next(error);
+    }
   }
 
   // 15. CSRF Token
@@ -425,12 +443,7 @@ export class AuthController {
     const consentAccepted =
       req.query.termsAccepted === 'true' && req.query.privacyAccepted === 'true';
 
-    if (!consentAccepted) {
-      res.redirect(`${config.CLIENT_APP_URL}/login?error=consent_required`);
-      return;
-    }
-
-    const { authUrl, stateCookieValue } = googleOAuthService.createAuthorizationRequest(true);
+    const { authUrl, stateCookieValue } = googleOAuthService.createAuthorizationRequest(consentAccepted);
     res.cookie(GOOGLE_OAUTH_COOKIE, stateCookieValue, {
       httpOnly: true,
       secure: config.NODE_ENV === 'production',
@@ -498,10 +511,71 @@ export class AuthController {
         return;
       }
 
+      if (result.status === 'NEEDS_CONSENT') {
+        const pendingCookieVal = googleOAuthService.signPendingGoogleUser(userInfo);
+        res.cookie(PENDING_GOOGLE_COOKIE, pendingCookieVal, {
+          httpOnly: true,
+          secure: config.NODE_ENV === 'production',
+          sameSite: 'lax',
+          maxAge: 10 * 60 * 1000,
+          path: '/',
+        });
+        res.redirect(`${config.CLIENT_APP_URL}/login?welcome=google`);
+        return;
+      }
+
       res.cookie(CONSTANTS.SESSION_COOKIE_NAME, result.sessionToken, getSessionCookieOptions());
-      res.redirect(`${config.CLIENT_APP_URL}/dashboard`);
+      res.redirect(
+        result.needsPasswordPrompt
+          ? `${config.CLIENT_APP_URL}/dashboard?setupPassword=1`
+          : `${config.CLIENT_APP_URL}/dashboard`
+      );
     } catch {
       res.redirect(`${config.CLIENT_APP_URL}/login?error=google_auth_failed`);
+    }
+  }
+
+  // 18b. Complete New Google Account Consent (POST /api/auth/google/complete)
+  async googleCompleteConsent(req: Request, res: Response, next: NextFunction) {
+    try {
+      const pendingToken = req.cookies?.[PENDING_GOOGLE_COOKIE] as string | undefined;
+      const pendingUser = googleOAuthService.verifyPendingGoogleUser(pendingToken);
+      if (!pendingUser) {
+        throw new BadRequestError('Google verification session expired. Please click Continue with Google again.');
+      }
+
+      const { termsAccepted, privacyAccepted } = req.body as {
+        termsAccepted?: boolean;
+        privacyAccepted?: boolean;
+      };
+      if (!termsAccepted || !privacyAccepted) {
+        throw new BadRequestError('Please accept both Terms of Service and Privacy Notice to create your account.');
+      }
+
+      const deviceInfo = getDeviceInfo(req);
+      const result = await googleOAuthService.handleGoogleUser(pendingUser, deviceInfo, {
+        consentAccepted: true,
+        ipAddress: req.ip || req.socket.remoteAddress,
+        userAgent: req.get('user-agent'),
+      });
+
+      res.clearCookie(PENDING_GOOGLE_COOKIE, { path: '/' });
+
+      if (result.status !== 'LOGGED_IN') {
+        throw new BadRequestError('Could not complete Google registration.');
+      }
+
+      res.cookie(CONSTANTS.SESSION_COOKIE_NAME, result.sessionToken, getSessionCookieOptions());
+      res.status(201).json({
+        success: true,
+        data: {
+          isNewUser: true,
+          needsPasswordPrompt: true,
+          expiresAt: result.expiresAt,
+        },
+      });
+    } catch (error) {
+      next(error);
     }
   }
 

@@ -12,15 +12,8 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
 
   const isPreview = new URLSearchParams(location.search).get('preview') === 'signed_in';
 
-  if (loading && !isPreview) {
-    return (
-      <div className="min-h-[60vh] flex items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 border-4 border-rose-600 border-t-transparent rounded-full animate-spin" />
-          <p className="text-sm text-slate-500 font-medium">Verifying session...</p>
-        </div>
-      </div>
-    );
+  if (loading && !user && !isPreview) {
+    return null;
   }
 
   if (!user && !isPreview) {

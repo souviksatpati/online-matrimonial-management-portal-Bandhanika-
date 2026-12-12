@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef, Suspense } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.js';
+import { api } from '../../services/api.js';
+import { discoveryService } from '../../services/discoveryService.js';
 import { useProfileDraft } from '../../features/profile/hooks/useProfileDraft.js';
 const ProfileWizard = React.lazy(() =>
   import('../../features/profile/components/ProfileWizard.js').then((m) => ({ default: m.ProfileWizard }))
@@ -20,11 +22,15 @@ import secBannerWebp from '../../assets/sec.webp';
 import secMobileBannerWebp from '../../assets/sec-mobile-banner.webp';
 
 export const DashboardPage: React.FC = () => {
-  const { user } = useAuth();
+  const { user, checkAuth } = useAuth();
   const { draft, loading: profileLoading } = useProfileDraft();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const stepParam = searchParams.get('step');
   const wizardParam = searchParams.get('wizard') === 'true';
+  const showPasswordSetup = searchParams.get('setupPassword') === '1' && user?.hasPassword === false;
+  const [backupPw, setBackupPw] = useState('');
+  const [backupPwSaving, setBackupPwSaving] = useState(false);
+  const [backupPwErr, setBackupPwErr] = useState<string | null>(null);
 
   const [isExpanded, setIsExpanded] = useState<boolean>(() => {
     return wizardParam || !!stepParam;
@@ -40,6 +46,17 @@ export const DashboardPage: React.FC = () => {
       setIsExpanded(true);
     }
   }, [wizardParam, stepParam]);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    const t = window.setTimeout(() => {
+      void import('../matches/MatchesPage.js');
+      void import('../search/SearchPage.js');
+      void discoveryService.getMatches('recommended').catch(() => { });
+      void discoveryService.searchProfiles({ page: 1, limit: 12 }).catch(() => { });
+    }, 800);
+    return () => window.clearTimeout(t);
+  }, [user?.id]);
 
   useEffect(() => {
     const handleOpenWizard = () => {
@@ -290,6 +307,74 @@ export const DashboardPage: React.FC = () => {
               }}
             />
           </Suspense>
+        </div>
+      )}
+
+      {showPasswordSetup && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 space-y-4 text-left">
+            <div>
+              <h2 className="text-lg font-extrabold text-slate-900">Create a backup password</h2>
+              <p className="text-xs text-slate-600 mt-1">
+                Optional: set a password (min 8 characters) so you can also sign in with your email and password if Google is unavailable.
+              </p>
+            </div>
+            {backupPwErr && (
+              <p className="text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
+                {backupPwErr}
+              </p>
+            )}
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (backupPw.length < 8) {
+                  setBackupPwErr('Password must be at least 8 characters long.');
+                  return;
+                }
+                setBackupPwSaving(true);
+                setBackupPwErr(null);
+                try {
+                  await api.post('/auth/set-password', { password: backupPw });
+                  await checkAuth();
+                  searchParams.delete('setupPassword');
+                  setSearchParams(searchParams, { replace: true });
+                } catch (err: any) {
+                  setBackupPwErr(err?.response?.data?.error?.message || 'Could not save password.');
+                } finally {
+                  setBackupPwSaving(false);
+                }
+              }}
+              className="space-y-3"
+            >
+              <input
+                type="password"
+                value={backupPw}
+                onChange={(e) => setBackupPw(e.target.value)}
+                minLength={8}
+                placeholder="At least 8 characters"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500"
+              />
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    searchParams.delete('setupPassword');
+                    setSearchParams(searchParams, { replace: true });
+                  }}
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50"
+                >
+                  Skip for now
+                </button>
+                <button
+                  type="submit"
+                  disabled={backupPwSaving || backupPw.length < 8}
+                  className="px-4 py-2 rounded-xl bg-[#C81E3D] hover:bg-[#9F1239] text-white text-xs font-bold disabled:opacity-45"
+                >
+                  {backupPwSaving ? 'Saving...' : 'Save Password'}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>

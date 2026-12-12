@@ -1,6 +1,22 @@
 # Project Progress & Status
 
 ## What is DONE
+- **Part D (Remove Unnecessary Loading — Bootstrap, Cache, Optimistic UI & Smart Polling)**:
+  - Done: Added `GET /api/bootstrap` (`bootstrap.router.ts`) returning member, profile status, and all nav badge counts in one `Promise.all`; wired `Navbar.tsx` & `AuthContext.tsx` to use `/api/bootstrap` instead of 4 separate calls; added `getCachedValue`/`setCachedValue` SWR + optimistic Interest/Chat updates + Dashboard prefetch of Matches & Search; updated `HeartLoader` to show only after `800ms` with no min delay; tuned polling to `10s` (chat) and `60s` (shell) paused when hidden/offline, and set `10s` API timeout.
+  - Not done: Parts E–G (Backend/Frontend deeper optimization & deploy/proof).
+  - Next: Ready for Parts E–G when requested.
+- **Part C (Stay Signed In — 30s Session Cache & Non-401 Resilience)**:
+  - Done: Added 30s in-memory session cache + 30-day sliding expiry in `session.service.ts`; added non-sensitive `bandhanika:signed_in_hint` in `AuthContext.tsx` so refresh renders the app shell immediately without `"Verifying session..."`; only explicit `401` redirects to `/login` (with `returnTo` preserved) while transient/cold-start errors show a non-blocking `"Reconnecting..."` pill; removed full-screen `Suspense`/`wakingUp` overlays in `App.tsx`.
+  - Not done: Part D (`GET /api/bootstrap`, stale-while-revalidate + optimistic UI, HeartLoader >800ms rule, smarter polling & prefetch).
+  - Next: Part D (Remove unnecessary loading).
+- **Part B (Login Bug Fixed, Optional Password & One-Time Consent)**:
+  - Done: Fixed `SignInCard.tsx` (`identifier` payload), added `has_password` + `users_email_lower_key` unique index (`20261212000000_add_has_password_and_email_ci_index` on Neon after backup), added `POST /api/auth/set-password` + Account & first-Google-login password setup, moved consent checkboxes to new-account creation only, and wrote `docs/AUTH_REPORT.md`.
+  - Not done: Parts C & D (Session persistence + Bootstrap/Query cache).
+  - Next: Part C (30s in-memory session cache, signed-in hint shell, non-401 resilience, cross-tab logout).
+- **Part A (Speed & Login Audit — Measurement Baseline)**:
+  - Done: Measured live cold start (`6565 ms`), warm API latencies (`p50=368 ms / p95=573 ms` on `/api/health`), and Lighthouse `/` (Mobile `80`, Desktop `98`); documented India-to-US region hops, `/dashboard` & `/matches` request waterfall, and top 10 root causes in `docs/PERFORMANCE.md`.
+  - Not done: Parts B–G fixes.
+  - Next: Part B (Fix login bug, duplicate prevention, optional password creation for Google users, one-time consent).
 - **Part G (Speed & Cold Starts)**:
   - Done: Verified `/api/health` runs `SELECT 1` to wake both API & Neon; added 15s timeout, 3x GET backoff retry, and `"Waking up Bandhanika, one moment..."` `<HeartLoader>` overlay in `api.ts`/`App.tsx`; documented free 5-minute external pinger steps in `docs/DEPLOY.md`.
   - Not done: Live post-deploy measurement on `https://bandhanika.vercel.app` (runs in Part H/I).

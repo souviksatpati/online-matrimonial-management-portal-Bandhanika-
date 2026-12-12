@@ -27,6 +27,9 @@ authRouter.get('/google', loginRateLimiter, (req, res) => authController.googleA
 authRouter.get('/google/callback', loginRateLimiter, (req, res) =>
   authController.googleAuthCallback(req, res)
 );
+authRouter.post('/google/complete', registerRateLimiter, (req, res, next) =>
+  authController.googleCompleteConsent(req, res, next)
+);
 authRouter.get('/demo-accounts', (req, res, next) => authController.getDemoAccounts(req, res, next));
 authRouter.post('/demo-login', loginRateLimiter, (req, res, next) =>
   authController.demoLogin(req, res, next)
@@ -52,6 +55,9 @@ authRouter.post('/reset-password', passwordResetRateLimiter, (req, res, next) =>
 
 // Session & Account Controls (Requires Authentication)
 authRouter.get('/me', requireAuth, (req, res) => authController.getMe(req, res));
+authRouter.post('/set-password', requireAuth, passwordResetRateLimiter, (req, res, next) =>
+  authController.setPassword(req, res, next)
+);
 authRouter.post('/logout', requireAuth, (req, res, next) => authController.logout(req, res, next));
 authRouter.get('/sessions', requireAuth, (req, res, next) => authController.getSessions(req, res, next));
 authRouter.delete('/sessions/:sessionId', requireAuth, (req, res, next) =>

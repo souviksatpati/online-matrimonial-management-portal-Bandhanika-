@@ -257,11 +257,26 @@ export class AuthService {
       throw new AppError('Invalid email/mobile or password.', 401, 'INVALID_CREDENTIALS');
     }
 
+    if (['suspended', 'banned', 'deactivated'].includes(user.accountStatus.toLowerCase())) {
+      await dummyPasswordVerify();
+      throw new AppError('This account is suspended or deactivated. Please contact support.', 401, 'ACCOUNT_RESTRICTED');
+    }
+
     // Check account lockout
     const now = new Date();
     if (user.lockoutUntil && user.lockoutUntil > now) {
       const secondsRemaining = Math.ceil((user.lockoutUntil.getTime() - now.getTime()) / 1000);
       throw new AccountLockedError(secondsRemaining);
+    }
+
+    // Google-only accounts without a password cannot use password login yet
+    if (!user.hasPassword) {
+      await dummyPasswordVerify();
+      throw new AppError(
+        'This account uses Google sign-in. Sign in with Google, then set a password in Account settings.',
+        401,
+        'GOOGLE_ACCOUNT_NO_PASSWORD'
+      );
     }
 
     // Verify password with Argon2id
@@ -366,8 +381,35 @@ export class AuthService {
         emailVerified: user.emailVerified,
         mobileVerified: user.mobileVerified,
         accountStatus: user.accountStatus,
+        hasPassword: user.hasPassword,
+        hasGoogle: Boolean(user.googleId),
       },
     };
+  }
+
+  /**
+   * 5b. Set or Change Password for any signed-in user (including Google-created users)
+   */
+  async setAccountPassword(userId: string, newPassword: string) {
+    if (!newPassword || newPassword.length < 8) {
+      throw new AppError('Password must be at least 8 characters long.', 400, 'WEAK_PASSWORD');
+    }
+    const passwordHash = await hashPassword(newPassword);
+    await prisma.user.update({
+      where: { id: userId },
+      data: {
+        passwordHash,
+        hasPassword: true,
+        passwordChangedAt: new Date(),
+      },
+    });
+    await prisma.accountActivity.create({
+      data: {
+        userId,
+        eventType: 'password_set',
+      },
+    });
+    return { hasPassword: true };
   }
 
   /**

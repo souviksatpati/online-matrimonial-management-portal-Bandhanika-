@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { discoveryService, MatchResult, SearchCard } from '../../services/discoveryService.js';
+import { getCachedValue } from '../../utils/apiCache.js';
 import { ProfileCard } from '../../components/discovery/ProfileCard.js';
 import { ErrorRetryBanner } from '../../components/ui/ErrorRetryBanner.js';
 import { HeartLoader } from '../../components/ui/HeartLoader.js';
@@ -16,7 +17,9 @@ export const MatchesPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
-    setLoading(true);
+    const cacheKey = tab === 'recommended' || tab === 'mutual' ? `matches:${tab}` : `discovery:${tab}`;
+    const hasCached = Boolean(getCachedValue(cacheKey));
+    if (!hasCached) setLoading(true);
     setError(null);
     try {
       const [sl] = await Promise.all([discoveryService.getShortlists().catch(() => [])]);
@@ -32,7 +35,9 @@ export const MatchesPage: React.FC = () => {
         setMatches([]);
       }
     } catch {
-      setError('Unable to load matches right now. Please try again.');
+      if (!hasCached) {
+        setError('Unable to load matches right now. Please try again.');
+      }
     } finally {
       setLoading(false);
     }

@@ -20,6 +20,7 @@ model User {
   whatsappNumber      String?   @map("whatsapp_number") @db.VarChar(20)
   pendingMobile       String?   @unique @map("pending_mobile") @db.VarChar(20)
   passwordHash        String    @map("password_hash")
+  hasPassword         Boolean   @default(true) @map("has_password")
   gender              String?   @db.VarChar(20) // male, female, other
   dateOfBirth         DateTime? @map("date_of_birth") @db.Date
   profileFor          String?   @map("profile_for") @db.VarChar(30) // self, parent, guardian, sibling, relative, other

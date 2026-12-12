@@ -8,7 +8,6 @@ import { PublicHeader } from './components/layout/PublicHeader.js';
 import { PublicFooter } from './components/layout/PublicFooter.js';
 import { BottomNav } from './components/layout/BottomNav.js';
 import { LanguageProvider } from './i18n/LanguageContext.js';
-import { HeartLoader } from './components/ui/HeartLoader.js';
 
 const lazyPage = <T extends React.ComponentType<any>>(
   loader: () => Promise<Record<string, T>>,
@@ -55,15 +54,6 @@ const GrievancePage = lazyPage(() => import('./pages/public/GrievancePage.js'), 
 
 const AppLayout: React.FC = () => {
   const location = useLocation();
-  const [wakingUp, setWakingUp] = React.useState(false);
-
-  React.useEffect(() => {
-    const handler = (e: Event) => {
-      setWakingUp(Boolean((e as CustomEvent<boolean>).detail));
-    };
-    window.addEventListener('bandhanika:waking-up', handler);
-    return () => window.removeEventListener('bandhanika:waking-up', handler);
-  }, []);
   const isLanding = location.pathname === '/';
   const isDashboard = location.pathname === '/dashboard';
   const isAdmin = location.pathname.startsWith('/admin');
@@ -91,8 +81,7 @@ const AppLayout: React.FC = () => {
       )}
 
       <main className={`flex-1 min-w-0 ${isDashboard ? 'h-full overflow-hidden' : ''} ${!isLanding && !isAdmin && !isMarketingPage ? 'pb-20 md:pb-0' : ''}`}>
-        {wakingUp && <HeartLoader variant="overlay" label="Waking up Bandhanika, one moment..." />}
-        <Suspense fallback={<HeartLoader variant="page" label="Loading Bandhanika..." />}>
+        <Suspense fallback={<div className="min-h-[40vh]" />}>
           <Routes>
             <Route path="/" element={<LandingPage />} />
             <Route path="/register" element={<Navigate to="/login" replace />} />

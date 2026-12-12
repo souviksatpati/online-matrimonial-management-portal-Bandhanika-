@@ -14,14 +14,21 @@ import {
   ArrowLeft,
   User,
   LogOut,
+  KeyRound,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { Alert } from '../../components/ui/Alert.js';
 
 export const AccountPage: React.FC = () => {
-  const { user, requestSignOut } = useAuth();
+  const { user, requestSignOut, checkAuth } = useAuth();
   const [sessions, setSessions] = useState<SessionInfo[]>([]);
   const [loadingSessions, setLoadingSessions] = useState(false);
   const [sessionMsg, setSessionMsg] = useState<string | null>(null);
+  const [newPassword, setNewPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [pwSaving, setPwSaving] = useState(false);
+  const [pwMsg, setPwMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const fetchSessions = async () => {
     try {
@@ -248,6 +255,80 @@ export const AccountPage: React.FC = () => {
             ))}
           </div>
         )}
+      </div>
+
+      {/* Set or Change Password */}
+      <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+        <div>
+          <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+            <KeyRound className="w-5 h-5 text-rose-600" />
+            <span>{user.hasPassword ? 'Change Sign-In Password' : 'Set a Sign-In Password'}</span>
+          </h2>
+          <p className="text-xs text-slate-500 mt-1">
+            {user.hasPassword
+              ? 'Update your backup password for email & password sign-in.'
+              : 'Create a password (min 8 characters) so you can also sign in with your email if Google is unavailable.'}
+          </p>
+        </div>
+
+        {pwMsg && <Alert type={pwMsg.type} message={pwMsg.text} />}
+
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (newPassword.length < 8) {
+              setPwMsg({ type: 'error', text: 'Password must be at least 8 characters long.' });
+              return;
+            }
+            setPwSaving(true);
+            setPwMsg(null);
+            try {
+              await api.post('/auth/set-password', { password: newPassword });
+              setNewPassword('');
+              await checkAuth();
+              setPwMsg({ type: 'success', text: 'Password saved. You can now sign in with email and password.' });
+            } catch (err: any) {
+              setPwMsg({
+                type: 'error',
+                text: err?.response?.data?.error?.message || 'Failed to update password.',
+              });
+            } finally {
+              setPwSaving(false);
+            }
+          }}
+          className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-end"
+        >
+          <div className="flex-1">
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              New Password (min 8 characters)
+            </label>
+            <div className="relative">
+              <input
+                type={showNewPassword ? 'text' : 'password'}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                minLength={8}
+                placeholder="At least 8 characters (letters & numbers recommended)"
+                className="w-full px-3.5 py-2.5 pr-10 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500"
+              />
+              <button
+                type="button"
+                onClick={() => setShowNewPassword((p) => !p)}
+                aria-label={showNewPassword ? 'Hide password' : 'Show password'}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-500 hover:text-slate-800"
+              >
+                {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+          </div>
+          <button
+            type="submit"
+            disabled={pwSaving || newPassword.length < 8}
+            className="min-h-[42px] px-5 py-2.5 rounded-xl bg-[#C81E3D] hover:bg-[#9F1239] text-white text-xs sm:text-sm font-bold disabled:opacity-45"
+          >
+            {pwSaving ? 'Saving...' : user.hasPassword ? 'Update Password' : 'Save Password'}
+          </button>
+        </form>
       </div>
     </div>
   );

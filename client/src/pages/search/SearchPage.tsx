@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { discoveryService, SearchCard, SearchFilters } from '../../services/discoveryService.js';
+import { getCachedValue } from '../../utils/apiCache.js';
 import { ProfileCard } from '../../components/discovery/ProfileCard.js';
 import { Search, SlidersHorizontal, RotateCcw, BookmarkPlus, Trash2, X } from 'lucide-react';
 import { Sheet } from '../../components/ui/Sheet.js';
@@ -39,7 +40,14 @@ export const SearchPage: React.FC = () => {
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   const runSearch = useCallback(async (activeFilters: SearchFilters) => {
-    setLoading(true);
+    const cached = getCachedValue<{ items: SearchCard[]; total: number }>(`search:${JSON.stringify(activeFilters)}`);
+    if (cached) {
+      setItems(cached.items);
+      setTotal(cached.total);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     setError(null);
     try {
       const [res, sl, saved] = await Promise.all([

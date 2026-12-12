@@ -3,7 +3,7 @@ import axios from 'axios';
 export const api = axios.create({
   baseURL: '/api',
   withCredentials: true,
-  timeout: 15000,
+  timeout: 10000,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -12,18 +12,10 @@ export const api = axios.create({
 let csrfToken: string | null = null;
 let csrfFetchPromise: Promise<string> | null = null;
 
-// Track slow requests (>2s) to show "Waking up Bandhanika, one moment..."
-let activeSlowTimers = 0;
-function emitWakingUp(active: boolean) {
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('bandhanika:waking-up', { detail: active }));
-  }
-}
-
 export async function fetchCsrfToken(): Promise<string> {
   if (csrfFetchPromise) return csrfFetchPromise;
   csrfFetchPromise = axios
-    .get('/api/auth/csrf-token', { withCredentials: true, timeout: 15000 })
+    .get('/api/auth/csrf-token', { withCredentials: true, timeout: 10000 })
     .then((res) => {
       csrfToken = res.data.csrfToken as string;
       csrfFetchPromise = null;
@@ -36,7 +28,7 @@ export async function fetchCsrfToken(): Promise<string> {
   return csrfFetchPromise;
 }
 
-// Request interceptor — attach CSRF token and start slow-request timer
+// Request interceptor — attach CSRF token to all state-modifying requests
 api.interceptors.request.use(async (config) => {
   const method = config.method?.toUpperCase();
   if (method && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
@@ -47,44 +39,13 @@ api.interceptors.request.use(async (config) => {
       config.headers['x-csrf-token'] = csrfToken;
     }
   }
-
-  if (typeof window !== 'undefined') {
-    const cfg = config as typeof config & { _wakeTimer?: number; _wakeTriggered?: boolean };
-    cfg._wakeTimer = window.setTimeout(() => {
-      cfg._wakeTriggered = true;
-      activeSlowTimers += 1;
-      emitWakingUp(true);
-    }, 2000);
-  }
-
   return config;
 });
 
-function clearWakeTimer(config?: unknown) {
-  if (typeof window === 'undefined' || !config) return;
-  const cfg = config as { _wakeTimer?: number; _wakeTriggered?: boolean };
-  if (cfg._wakeTimer) {
-    window.clearTimeout(cfg._wakeTimer);
-    cfg._wakeTimer = undefined;
-  }
-  if (cfg._wakeTriggered) {
-    cfg._wakeTriggered = false;
-    activeSlowTimers = Math.max(0, activeSlowTimers - 1);
-    if (activeSlowTimers === 0) {
-      emitWakingUp(false);
-    }
-  }
-}
-
-// Response interceptor — refresh CSRF token on 403 CSRF_ERROR & retry cold-start GETs up to 3x
+// Response interceptor — refresh CSRF token on 403 CSRF_ERROR & retry transient GETs up to 2x
 api.interceptors.response.use(
-  (response) => {
-    clearWakeTimer(response.config);
-    return response;
-  },
+  (response) => response,
   async (error) => {
-    clearWakeTimer(error.config);
-
     const isCsrfError =
       error.response?.status === 403 &&
       error.response?.data?.error?.code === 'CSRF_ERROR';
@@ -104,10 +65,9 @@ api.interceptors.response.use(
     const isTransient = !error.response || status === 502 || status === 503 || status === 504 || error.code === 'ECONNABORTED';
     const retryCount = (error.config?._retryCount as number | undefined) ?? 0;
 
-    if (method === 'GET' && isTransient && error.config && retryCount < 3) {
+    if (method === 'GET' && isTransient && error.config && retryCount < 2) {
       error.config._retryCount = retryCount + 1;
-      const delay = 800 * (retryCount + 1);
-      await new Promise((r) => setTimeout(r, delay));
+      await new Promise((r) => setTimeout(r, 800 * (retryCount + 1)));
       return api.request(error.config);
     }
 
