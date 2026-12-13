@@ -271,18 +271,18 @@ export class MessageService {
       return msg;
     });
 
-    const sender = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { fullName: true },
-    });
-
-    await inAppNotificationService.notify(
-      otherId,
-      'new_message',
-      'New message received',
-      `${sender?.fullName || 'Your connection'} sent you a new message.`,
-      `/messages?connectionId=${connectionId}`
-    );
+    void prisma.user
+      .findUnique({ where: { id: userId }, select: { fullName: true } })
+      .then((sender: { fullName: string } | null) =>
+        inAppNotificationService.notify(
+          otherId,
+          'new_message',
+          'New message received',
+          `${sender?.fullName || 'Your connection'} sent you a new message.`,
+          `/messages?connectionId=${connectionId}`
+        )
+      )
+      .catch(() => {});
 
     const dto = {
       id: created.id,

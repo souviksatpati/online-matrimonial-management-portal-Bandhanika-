@@ -23,7 +23,7 @@ function formatHeight(cm: number | null): string {
   return `${feet}'${inches}" (${cm} cm)`;
 }
 
-export const ProfileCard: React.FC<Props> = ({
+export const ProfileCard: React.FC<Props> = React.memo(({
   profile,
   matchScore,
   isMutual,
@@ -112,8 +112,8 @@ export const ProfileCard: React.FC<Props> = ({
                 type="button"
                 onClick={() => onToggleShortlist(profile.userId)}
                 className={`p-2 rounded-lg border transition ${isShortlisted
-                    ? 'bg-rose-50 border-rose-200 text-rose-600'
-                    : 'bg-slate-50 border-slate-200 text-slate-500 hover:text-rose-600'
+                  ? 'bg-rose-50 border-rose-200 text-rose-600'
+                  : 'bg-slate-50 border-slate-200 text-slate-500 hover:text-rose-600'
                   }`}
                 aria-label="Toggle shortlist"
                 title={isShortlisted ? 'Remove from shortlist' : 'Shortlist'}
@@ -192,8 +192,8 @@ export const ProfileCard: React.FC<Props> = ({
             disabled={sendingInterest || interestSent}
             onClick={handleSendInterest}
             className={`inline-flex items-center justify-center gap-1 py-2 px-3 rounded-xl border text-xs font-bold transition ${interestSent
-                ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-                : 'border-rose-200 bg-rose-50/70 text-[#C81E3D] hover:bg-rose-100 disabled:opacity-50'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+              : 'border-rose-200 bg-rose-50/70 text-[#C81E3D] hover:bg-rose-100 disabled:opacity-50'
               }`}
             title="Send Interest"
           >
@@ -215,4 +215,4 @@ export const ProfileCard: React.FC<Props> = ({
       </div>
     </div>
   );
-};
+});

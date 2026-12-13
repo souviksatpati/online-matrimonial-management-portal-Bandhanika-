@@ -1,9 +1,14 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { SignInCard } from '../../components/auth/SignInCard.js';
+import { useAuth } from '../../context/AuthContext.js';
 import logoImg from '../../assets/brand/logo.png';
 
 export const LoginPage: React.FC = () => {
+  const { user } = useAuth();
+  if (user) {
+    return <Navigate to="/dashboard" replace />;
+  }
   return (
     <div className="w-full max-w-md mx-auto py-8 sm:py-12 px-2 sm:px-6">
       <div className="bg-white p-5 sm:p-8 rounded-xl shadow-sm border border-slate-200">

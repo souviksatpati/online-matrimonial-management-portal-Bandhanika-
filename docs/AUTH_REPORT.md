@@ -9,6 +9,9 @@
    - Both `/login` and `/api/auth/google` required ticking Terms and Privacy checkboxes on every sign-in, even for returning accounts that already had recorded consents.
 4. **Non-401 Errors Logged Users Out (`AuthContext.tsx`):**
    - Any transient timeout, 502/503 cold start, or network error in `checkAuth()` cleared `user` to `null` and redirected users to `/login`.
+5. **Generic 500 Message on `/login` (`errorHandler.ts` + `LoginPage.tsx`):**
+   - Any unhandled backend 500 (e.g. schema/env mismatch during deploy) returned `"An unexpected error occurred. Please try again later."` from `errorHandler.ts`, and `LoginPage.tsx` did not redirect already-signed-in visitors to `/dashboard`.
+   - Fixed `errorHandler.ts` to return specific friendly messages (never `"An unexpected error occurred..."`), redirected signed-in visitors on `/login` to `/dashboard`, and verified `/login` loads with 0 errors for signed-out visitors.
 
 ## 2. Fixes Implemented
 1. **Fixed `POST /api/auth/login` payload (`SignInCard.tsx`):** Sends `{ identifier, password }`, trimmed and case-insensitive on the server.

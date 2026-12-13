@@ -70,9 +70,14 @@ export function errorHandler(
   });
 
   // Never send technical details (Prisma errors, stack traces, file paths) to the client
+  const url = req.originalUrl || '';
   const friendlyMessage = isPrismaError
-    ? 'Our service is temporarily unavailable. Please try again in a few minutes.'
-    : 'An unexpected error occurred. Please try again later.';
+    ? 'Our service is temporarily unavailable. Please try again in a few moments.'
+    : url.includes('/auth/google')
+      ? 'Google sign-in could not be completed. Please try again.'
+      : url.includes('/auth')
+        ? 'Sign-in could not be completed right now. Please try again.'
+        : 'Could not complete your request right now. Please try again.';
 
   return res.status(500).json({
     success: false,

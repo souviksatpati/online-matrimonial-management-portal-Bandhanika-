@@ -35,8 +35,6 @@ export const SignInCard: React.FC<SignInCardProps> = ({ compact = false }) => {
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
-  const isWelcomeGoogle = searchParams.get('welcome') === 'google';
-  const [welcomeSubmitting, setWelcomeSubmitting] = useState(false);
 
   // Manual Email & Password login/register
   const [emailExpanded, setEmailExpanded] = useState(false);
@@ -112,8 +110,12 @@ export const SignInCard: React.FC<SignInCardProps> = ({ compact = false }) => {
   }, [demoEnabled, demoExpanded, demoEmail, demoPassword]);
 
   const handleGoogleContinue = () => {
+    if (!canProceed) {
+      setError('Please tick both consent checkboxes before continuing.');
+      return;
+    }
     setError(null);
-    window.location.href = '/api/auth/google';
+    window.location.href = '/api/auth/google?termsAccepted=true&privacyAccepted=true';
   };
 
   const getPostLoginTarget = () => {
@@ -129,35 +131,10 @@ export const SignInCard: React.FC<SignInCardProps> = ({ compact = false }) => {
     return '/dashboard';
   };
 
-  const handleCompleteGoogleConsent = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!canProceed) {
-      setError('Please tick both consent checkboxes to create your account.');
-      return;
-    }
-    setError(null);
-    setWelcomeSubmitting(true);
-    try {
-      await api.post('/auth/google/complete', {
-        termsAccepted: true,
-        privacyAccepted: true,
-      });
-      await checkAuth();
-      navigate('/dashboard?setupPassword=1');
-    } catch (err: any) {
-      setError(
-        err?.response?.data?.error?.message ||
-          'Google verification expired. Please click Continue with Google again.'
-      );
-    } finally {
-      setWelcomeSubmitting(false);
-    }
-  };
-
   const handleManualSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isRegisterMode && !canProceed) {
-      setError('Please tick both consent checkboxes before registering.');
+    if (!canProceed) {
+      setError('Please tick both consent checkboxes before continuing.');
       return;
     }
     if (!manualEmail.trim() || !manualPassword) {
@@ -205,6 +182,10 @@ export const SignInCard: React.FC<SignInCardProps> = ({ compact = false }) => {
 
   const handleDemoSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canProceed) {
+      setError('Please tick both consent checkboxes before signing in.');
+      return;
+    }
     if (!demoEmail.trim() || !demoPassword) {
       setError('Please enter both demo email and password.');
       return;
@@ -231,69 +212,51 @@ export const SignInCard: React.FC<SignInCardProps> = ({ compact = false }) => {
     }
   };
 
-  if (isWelcomeGoogle) {
-    return (
-      <form onSubmit={handleCompleteGoogleConsent} className="space-y-4 text-left">
-        {error && <Alert type="error" message={error} />}
-        <div className="p-3.5 rounded-xl bg-rose-50/70 border border-rose-200">
-          <p className="text-sm font-bold text-slate-900">Welcome to Bandhanika</p>
-          <p className="text-xs text-slate-600 mt-1">
-            Confirm these one-time terms and privacy acknowledgements to finish creating your account.
-          </p>
-        </div>
-        <div className="space-y-2.5">
-          <label className="flex items-start gap-3 cursor-pointer text-left min-h-[44px] py-1.5 rounded-lg hover:bg-slate-50/70">
-            <input
-              type="checkbox"
-              checked={termsAccepted}
-              onChange={(e) => setTermsAccepted(e.target.checked)}
-              className="mt-0.5 rounded text-rose-600 focus:ring-rose-500 h-5 w-5 shrink-0"
-            />
-            <span className="text-xs text-slate-700 leading-snug">
-              I agree to the{' '}
-              <Link to="/terms" className="font-semibold text-rose-700 underline hover:text-rose-800">
-                Terms of Service
-              </Link>{' '}
-              and confirm I am 18 or older and will use this platform for matrimonial purposes only.
-            </span>
-          </label>
-          <label className="flex items-start gap-3 cursor-pointer text-left min-h-[44px] py-1.5 rounded-lg hover:bg-slate-50/70">
-            <input
-              type="checkbox"
-              checked={privacyAccepted}
-              onChange={(e) => setPrivacyAccepted(e.target.checked)}
-              className="mt-0.5 rounded text-rose-600 focus:ring-rose-500 h-5 w-5 shrink-0"
-            />
-            <span className="text-xs text-slate-700 leading-snug">
-              I acknowledge the{' '}
-              <Link to="/privacy" className="font-semibold text-rose-700 underline hover:text-rose-800">
-                Privacy Notice
-              </Link>{' '}
-              under the Digital Personal Data Protection Act, 2023. My contact details remain private by default.
-            </span>
-          </label>
-        </div>
-        <button
-          type="submit"
-          disabled={welcomeSubmitting || !canProceed}
-          className="w-full min-h-[44px] py-2.5 px-4 rounded-lg bg-[#C81E3D] hover:bg-[#9F1239] text-white text-sm font-semibold transition disabled:opacity-45 disabled:cursor-not-allowed"
-        >
-          {welcomeSubmitting ? 'Creating account...' : 'Accept & Continue'}
-        </button>
-      </form>
-    );
-  }
-
   return (
     <div className={compact ? 'space-y-3' : 'space-y-4'}>
       {error && <Alert type="error" message={error} />}
       {successMsg && <Alert type="success" message={successMsg} />}
 
+      <div className={compact ? 'space-y-2.5' : 'space-y-3'}>
+        <label className="flex items-start gap-3 cursor-pointer text-left min-h-[44px] py-1.5 rounded-lg hover:bg-slate-50/70">
+          <input
+            type="checkbox"
+            checked={termsAccepted}
+            onChange={(e) => setTermsAccepted(e.target.checked)}
+            className="mt-0.5 rounded text-rose-600 focus:ring-rose-500 h-5 w-5 shrink-0"
+          />
+          <span className="text-sm sm:text-xs text-slate-700 leading-snug">
+            I agree to the{' '}
+            <Link to="/terms" className="font-semibold text-rose-700 underline hover:text-rose-800">
+              Terms of Service
+            </Link>{' '}
+            and confirm I am 18 or older and will use this platform for matrimonial purposes only.
+          </span>
+        </label>
+
+        <label className="flex items-start gap-3 cursor-pointer text-left min-h-[44px] py-1.5 rounded-lg hover:bg-slate-50/70">
+          <input
+            type="checkbox"
+            checked={privacyAccepted}
+            onChange={(e) => setPrivacyAccepted(e.target.checked)}
+            className="mt-0.5 rounded text-rose-600 focus:ring-rose-500 h-5 w-5 shrink-0"
+          />
+          <span className="text-sm sm:text-xs text-slate-700 leading-snug">
+            I acknowledge the{' '}
+            <Link to="/privacy" className="font-semibold text-rose-700 underline hover:text-rose-800">
+              Privacy Notice
+            </Link>{' '}
+            under the Digital Personal Data Protection Act, 2023. My contact details remain private by default.
+          </span>
+        </label>
+      </div>
+
       {/* Official Google Sign-In Button */}
       <button
         type="button"
+        disabled={!canProceed}
         onClick={handleGoogleContinue}
-        className="w-full min-h-[48px] py-3 px-4 border border-[#747775] bg-white hover:bg-[#f8f9fa] text-[#1f1f1f] font-medium rounded-lg text-sm flex items-center justify-center gap-3 shadow-xs transition focus:outline-none focus:ring-2 focus:ring-rose-500"
+        className="w-full min-h-[48px] py-3 px-4 border border-[#747775] bg-white hover:bg-[#f8f9fa] text-[#1f1f1f] font-medium rounded-lg text-sm flex items-center justify-center gap-3 shadow-xs transition focus:outline-none focus:ring-2 focus:ring-rose-500 disabled:opacity-45 disabled:cursor-not-allowed"
       >
         <svg className="w-[18px] h-[18px] shrink-0" viewBox="0 0 24 24" aria-hidden="true">
           <path
@@ -315,18 +278,6 @@ export const SignInCard: React.FC<SignInCardProps> = ({ compact = false }) => {
         </svg>
         <span>Continue with Google</span>
       </button>
-
-      <p className="text-[11px] text-center text-slate-500 leading-snug">
-        By continuing you agree to our{' '}
-        <Link to="/terms" className="font-semibold text-rose-700 underline hover:text-rose-800">
-          Terms of Service
-        </Link>{' '}
-        and{' '}
-        <Link to="/privacy" className="font-semibold text-rose-700 underline hover:text-rose-800">
-          Privacy Notice
-        </Link>
-        .
-      </p>
 
       {/* Divider + Manual Email/Password & Demo Credentials Links */}
       <div className="pt-1 space-y-2.5">
@@ -428,43 +379,9 @@ export const SignInCard: React.FC<SignInCardProps> = ({ compact = false }) => {
                   </button>
                 </div>
               </div>
-              {isRegisterMode && (
-                <div className="space-y-1.5 pt-1">
-                  <label className="flex items-start gap-2.5 cursor-pointer text-left">
-                    <input
-                      type="checkbox"
-                      checked={termsAccepted}
-                      onChange={(e) => setTermsAccepted(e.target.checked)}
-                      className="mt-0.5 rounded text-rose-600 focus:ring-rose-500 h-4 w-4 shrink-0"
-                    />
-                    <span className="text-[11px] text-slate-700">
-                      I agree to the{' '}
-                      <Link to="/terms" className="font-semibold text-rose-700 underline">
-                        Terms of Service
-                      </Link>{' '}
-                      (18+, matrimonial use only).
-                    </span>
-                  </label>
-                  <label className="flex items-start gap-2.5 cursor-pointer text-left">
-                    <input
-                      type="checkbox"
-                      checked={privacyAccepted}
-                      onChange={(e) => setPrivacyAccepted(e.target.checked)}
-                      className="mt-0.5 rounded text-rose-600 focus:ring-rose-500 h-4 w-4 shrink-0"
-                    />
-                    <span className="text-[11px] text-slate-700">
-                      I acknowledge the{' '}
-                      <Link to="/privacy" className="font-semibold text-rose-700 underline">
-                        Privacy Notice
-                      </Link>{' '}
-                      (DPDP Act 2023).
-                    </span>
-                  </label>
-                </div>
-              )}
               <button
                 type="submit"
-                disabled={manualSubmitting || (isRegisterMode && !canProceed)}
+                disabled={manualSubmitting || !canProceed}
                 className="w-full min-h-[42px] py-2 px-4 rounded-lg bg-[#C81E3D] hover:bg-[#9F1239] text-white text-sm font-semibold transition disabled:opacity-45 disabled:cursor-not-allowed"
               >
                 {manualSubmitting
@@ -519,7 +436,7 @@ export const SignInCard: React.FC<SignInCardProps> = ({ compact = false }) => {
               </div>
               <button
                 type="submit"
-                disabled={demoSubmitting}
+                disabled={demoSubmitting || !canProceed}
                 className="w-full min-h-[42px] py-2 px-4 rounded-lg bg-[#C81E3D] hover:bg-[#9F1239] text-white text-sm font-semibold transition disabled:opacity-45 disabled:cursor-not-allowed"
               >
                 {demoSubmitting ? 'Signing in...' : 'Login with Demo Account'}

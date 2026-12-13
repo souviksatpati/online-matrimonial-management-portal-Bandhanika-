@@ -73,7 +73,10 @@ export const SearchPage: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    runSearch(filters);
+    const timer = window.setTimeout(() => {
+      runSearch(filters);
+    }, 300);
+    return () => window.clearTimeout(timer);
   }, [runSearch, filters]);
 
   const handleLookupById = async (e: React.FormEvent) => {

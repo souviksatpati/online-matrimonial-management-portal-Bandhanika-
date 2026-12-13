@@ -1,6 +1,22 @@
 # Project Progress & Status
 
 ## What is DONE
+- **Part 4 (All Remaining Speed & Auth Work Completed)**:
+  - Done: Mounted `compression()` in `server/src/app.ts`; moved `sendMessage` notification off the HTTP response path; wrapped `ProfileCard` in `React.memo`; added 300ms debounce on `SearchPage` filters; added app-shell-only Service Worker (`client/public/sw.js` + `main.tsx`, never caching `/api/`).
+  - Not done: Part 5 (Deploy, smoke-test live site, Playwright tests & `1366x768`/`390x844` screenshots).
+  - Next: Part 5 (Run all tests, deploy `main`, smoke-test `https://bandhanika.vercel.app`, and deliver final report).
+- **Part 3 (`/login` Error Fixed & Signed-In Redirect)**:
+  - Done: Updated `LoginPage.tsx` to redirect signed-in users to `/dashboard`; replaced generic 500 message in `errorHandler.ts` with specific friendly auth/request messages; verified `https://bandhanika.vercel.app/login` loads with zero errors; updated `docs/AUTH_REPORT.md`.
+  - Not done: Parts 4–5 (remaining Part E/F speed optimizations + live deploy & visual baseline proof).
+  - Next: Part 4 (Express compression, `React.memo`, 300ms search debounce, 24h ref cache, off-path notifications, Service Worker).
+- **Part 2 (Unrequested Changes Reverted & Protected `/login` Restored)**:
+  - Done: Documented `8414198..dfc2cad` visual diff in `docs/UNREQUESTED_CHANGES.md`; restored the protected `/login` card in `SignInCard.tsx` (exact two consent checkboxes above `"Continue with Google"`, `"or"` divider, collapsed Email & Demo expanders, `"Admin portal"` link, while keeping `{ identifier, password }` & `returnTo` fixes).
+  - Not done: Parts 3–5 (`/login` error fix, remaining Part E/F speed work, deploy & visual snapshot proof).
+  - Next: Part 3 (Fix `/login` error shown on page load / action & update `docs/AUTH_REPORT.md`).
+- **Part 1 (Snapshot & Honest Audit)**:
+  - Done: Saved `docs/TASKS_SPEED_AUTH.md`, created git tag `before-audit`, and audited every speed/auth/feature requirement in `docs/COMPLETION_REPORT.md` (17 DONE, 5 PARTLY, 4 NOT DONE, 1 BROKEN).
+  - Not done: Parts 2–5 (revert unrequested `/login` change, fix `/login` error, finish Part E/F speed work, deploy & prove).
+  - Next: Part 2 (`docs/UNREQUESTED_CHANGES.md`, restore `/login` protected layout, Playwright visual snapshots).
 - **Part D (Remove Unnecessary Loading — Bootstrap, Cache, Optimistic UI & Smart Polling)**:
   - Done: Added `GET /api/bootstrap` (`bootstrap.router.ts`) returning member, profile status, and all nav badge counts in one `Promise.all`; wired `Navbar.tsx` & `AuthContext.tsx` to use `/api/bootstrap` instead of 4 separate calls; added `getCachedValue`/`setCachedValue` SWR + optimistic Interest/Chat updates + Dashboard prefetch of Matches & Search; updated `HeartLoader` to show only after `800ms` with no min delay; tuned polling to `10s` (chat) and `60s` (shell) paused when hidden/offline, and set `10s` API timeout.
   - Not done: Parts E–G (Backend/Frontend deeper optimization & deploy/proof).

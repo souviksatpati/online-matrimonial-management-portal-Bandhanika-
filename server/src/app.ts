@@ -1,6 +1,7 @@
 import fs from 'fs/promises';
 import path from 'path';
 import express, { Express, Request, Response } from 'express';
+import compression from 'compression';
 import cookieParser from 'cookie-parser';
 import { CONSTANTS } from './config/constants.js';
 import { config } from './config/index.js';
@@ -45,7 +46,8 @@ export const createApp = (): Express => {
   // 1. Trust proxy if behind reverse proxy
   app.set('trust proxy', 1);
 
-  // 2. Security Headers (Helmet) & CORS
+  // 2. Security Headers (Helmet), Compression & CORS
+  app.use(compression());
   app.use(helmetMiddleware);
   app.use(corsMiddleware);
 
