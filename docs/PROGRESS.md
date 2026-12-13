@@ -1,6 +1,10 @@
 # Project Progress & Status
 
 ## What is DONE
+- **Urgent Fix (`/login` Sign-In & "Reconnecting..." Banner)**:
+  - Done: Fixed `GET /api/bootstrap` 500 (`prisma.address`/`prisma.shortlist`/`completenessScore` -> `prisma.userAddress`/`prisma.shortlistedProfile`/`completenessPercent`); hardened `AuthContext.tsx` so `/login` and signed-out visitors never show `"Reconnecting..."` and confirmed real outages require 2 failed `/api/health` checks; verified with `scripts/e2e_login_reconnect.mjs`.
+  - Not done: Live deploy & live smoke verification.
+  - Next: Deploy to `main` and smoke-test `https://bandhanika.vercel.app`.
 - **Part 4 (All Remaining Speed & Auth Work Completed)**:
   - Done: Mounted `compression()` in `server/src/app.ts`; moved `sendMessage` notification off the HTTP response path; wrapped `ProfileCard` in `React.memo`; added 300ms debounce on `SearchPage` filters; added app-shell-only Service Worker (`client/public/sw.js` + `main.tsx`, never caching `/api/`).
   - Not done: Part 5 (Deploy, smoke-test live site, Playwright tests & `1366x768`/`390x844` screenshots).

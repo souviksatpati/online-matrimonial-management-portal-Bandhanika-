@@ -26,13 +26,13 @@ bootstrapRouter.get('/bootstrap', requireAuth, async (req: Request, res: Respons
     ] = await Promise.all([
       prisma.profile.findUnique({
         where: { userId: user.id },
-        select: { status: true, completenessScore: true },
+        select: { status: true, completenessPercent: true },
       }),
       prisma.personalDetail.findUnique({
         where: { userId: user.id },
         select: { maritalStatus: true, heightCm: true, religion: true, motherTongue: true },
       }),
-      prisma.address.findUnique({
+      prisma.userAddress.findUnique({
         where: { userId: user.id },
         select: { state: true, city: true },
       }),
@@ -41,7 +41,7 @@ bootstrapRouter.get('/bootstrap', requireAuth, async (req: Request, res: Respons
       prisma.profilePhoto.count({ where: { userId: user.id } }),
       prisma.notification.count({ where: { userId: user.id, isRead: false } }),
       messageService.getUnreadCount(user.id),
-      prisma.shortlist.count({ where: { userId: user.id } }),
+      prisma.shortlistedProfile.count({ where: { userId: user.id } }),
       prisma.interestRequest.count({ where: { recipientId: user.id, status: 'PENDING' } }),
       prisma.connection.count({
         where: { status: 'ACTIVE', OR: [{ userA: user.id }, { userB: user.id }] },
@@ -82,7 +82,7 @@ bootstrapRouter.get('/bootstrap', requireAuth, async (req: Request, res: Respons
         },
         profile: {
           status: profileStatus,
-          completenessPercent: profile?.completenessScore ?? 0,
+          completenessPercent: profile?.completenessPercent ?? 0,
           canPublishNow: ready && !['ACTIVE', 'PENDING_APPROVAL', 'APPROVED'].includes(profileStatus),
         },
         counts: {

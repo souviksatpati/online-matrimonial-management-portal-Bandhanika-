@@ -170,8 +170,39 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           }
         }
       } else {
-        // Network / timeout / cold-start / 5xx: keep user signed in and retry in background
-        setReconnecting(true);
+        const path = typeof window !== 'undefined' ? window.location.pathname : '';
+        const onAuthPage = path === '/login' || path.startsWith('/admin') || path === '/';
+        const hasHint = Boolean(readSignedInHint());
+
+        // Signed-out visitors or users on /login must NEVER trigger the Reconnecting banner
+        if (!hasHint || onAuthPage) {
+          setReconnecting(false);
+          return;
+        }
+
+        // Confirm a real network outage via two consecutive /api/health checks before showing Reconnecting...
+        const pingHealth = async () => {
+          try {
+            const h = await fetch('/api/health', {
+              credentials: 'include',
+              signal: AbortSignal.timeout(3000),
+            });
+            return h.status >= 200 && h.status < 500;
+          } catch {
+            return false;
+          }
+        };
+
+        const firstOk = await pingHealth();
+        if (!firstOk) {
+          await new Promise((r) => setTimeout(r, 1000));
+          const secondOk = await pingHealth();
+          if (!secondOk) {
+            setReconnecting(true);
+            return;
+          }
+        }
+        setReconnecting(false);
       }
     } finally {
       setLoading(false);
